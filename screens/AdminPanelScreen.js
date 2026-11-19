@@ -47,6 +47,7 @@ import AppHeader from "../components/AppHeader";
 import SideMenu from "../components/SideMenu";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { File } from "expo-file-system";
+import { generarContratoParaLote } from "../services/contratoService";
 
 const TAB_SCROLL_EXTRA_BOTTOM = 32;
 
@@ -1041,6 +1042,29 @@ export default function AdminPanelScreen({ navigation }) {
                   {/* Botones de acción */}
                   <View style={styles.actionButtons}>
                     <IconButton
+                      icon="file-document-outline"
+                      iconColor={CattleColors.primary}
+                      onPress={async () => {
+                        const remateId = l.remate?.id ?? l.remateId;
+                        if (!remateId) {
+                          Alert.alert("Contrato", "Este lote no tiene prelance asociado.");
+                          return;
+                        }
+                        setLoading(true);
+                        try {
+                          await generarContratoParaLote(remateId, l.id);
+                        } catch (error) {
+                          console.error(error);
+                          Alert.alert(
+                            "Contrato",
+                            error?.message || "No se pudo generar el contrato."
+                          );
+                        } finally {
+                          setLoading(false);
+                        }
+                      }}
+                    />
+                    <IconButton
                       icon="pencil"
                       iconColor={CattleColors.info}
                       onPress={() => {
@@ -1622,13 +1646,13 @@ export default function AdminPanelScreen({ navigation }) {
                 />
 
                 <TextInput
-                  label="Video (URL)"
+                  label="Imagen en vivo (URL)"
                   style={styles.input}
                   value={editingLot?.video || ""}
                   onChangeText={(text) =>
                     setEditingLot((prev) => ({ ...prev, video: text }))
                   }
-                  placeholder="https://..."
+                  placeholder="https://camara.../snapshot.jpg"
                   autoCapitalize="none"
                   autoCorrect={false}
                 />

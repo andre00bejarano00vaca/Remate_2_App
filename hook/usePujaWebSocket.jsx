@@ -16,6 +16,7 @@ export function parseContadorMessage(raw) {
             hasLiderField: false,
             incrementoSiguiente: null,
             siguienteValor: null,
+            fechaFin: null,
         };
     }
 
@@ -39,6 +40,10 @@ export function parseContadorMessage(raw) {
 
         const incrementoSiguiente = parseOptionalInt(data.incrementoSiguiente);
         const siguienteValor = parseOptionalInt(data.siguienteValor);
+        const fechaFin =
+            data.fechaFin != null && String(data.fechaFin).trim() !== ''
+                ? String(data.fechaFin).trim()
+                : null;
 
         return {
             valor,
@@ -46,6 +51,7 @@ export function parseContadorMessage(raw) {
             hasLiderField: Object.prototype.hasOwnProperty.call(data, 'usuarioIdLider'),
             incrementoSiguiente,
             siguienteValor,
+            fechaFin,
         };
     } catch {
         return null;
@@ -65,7 +71,14 @@ export function parseContadorResponse(data) {
         const valor = Number(data);
         return Number.isNaN(valor)
             ? null
-            : { valor, usuarioIdLider: null, hasLiderField: false, incrementoSiguiente: null, siguienteValor: null };
+            : {
+                  valor,
+                  usuarioIdLider: null,
+                  hasLiderField: false,
+                  incrementoSiguiente: null,
+                  siguienteValor: null,
+                  fechaFin: null,
+              };
     }
 
     if (typeof data === 'object') {
@@ -82,6 +95,10 @@ export function parseContadorResponse(data) {
             hasLiderField: Object.prototype.hasOwnProperty.call(data, 'usuarioIdLider'),
             incrementoSiguiente: parseOptionalInt(data.incrementoSiguiente),
             siguienteValor: parseOptionalInt(data.siguienteValor),
+            fechaFin:
+                data.fechaFin != null && String(data.fechaFin).trim() !== ''
+                    ? String(data.fechaFin).trim()
+                    : null,
         };
     }
 
@@ -100,6 +117,7 @@ export default function usePujaWebSocket({
     setShowStatus,
     setLeaderUserId,
     setIncrementoSiguiente,
+    setFechaFin,
 
     pendingUserBidRef,
     lastUserBidValueRef,
@@ -124,11 +142,14 @@ export default function usePujaWebSocket({
     const applyEstado = (estado) => {
         if (!estado || estado.finalizado) return;
 
-        const { valor, usuarioIdLider, hasLiderField, incrementoSiguiente } = estado;
+        const { valor, usuarioIdLider, hasLiderField, incrementoSiguiente, fechaFin } = estado;
         setCounter(valor);
 
         if (typeof setIncrementoSiguiente === 'function' && incrementoSiguiente != null) {
             setIncrementoSiguiente(incrementoSiguiente);
+        }
+        if (typeof setFechaFin === 'function' && fechaFin) {
+            setFechaFin(fechaFin);
         }
 
         if (typeof setLeaderUserId === 'function' && hasLiderField) {

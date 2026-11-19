@@ -92,6 +92,20 @@ export default function LotesListScreen({ route, navigation }) {
     loadRole();
   }, []);
   useEventosWS(remateId, (mensaje) => {
+    if (mensaje !== "FIN_REMATE") {
+      try {
+        const data = typeof mensaje === "string" ? JSON.parse(mensaje) : mensaje;
+        if (data?.tipo === "FECHA_FIN" && data.fechaFin) {
+          setRemateInfo((prev) =>
+            prev
+              ? { ...prev, fechaFin: String(data.fechaFin) }
+              : { fechaFin: String(data.fechaFin) }
+          );
+        }
+      } catch {
+        /* mensaje plano u otro evento */
+      }
+    }
     procesarEvento(mensaje, navigation, remateId, remateNombre);
   });
   if (!remateParam && !remateId) {

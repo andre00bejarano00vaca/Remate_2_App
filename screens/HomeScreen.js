@@ -1,12 +1,11 @@
 import React, { useRef, useState, useEffect } from "react";
 import { View, Text, StyleSheet, ScrollView, Dimensions, Image, AppState } from "react-native";
-import { VideoView, useVideoPlayer } from "expo-video";
 import { Linking, Alert } from "react-native";
 import { Button, Card, Title, Paragraph, Chip, IconButton } from "react-native-paper";
 import { CattleColors, CattleShadows } from "../styles/colors";
 import { cattleLots } from "../data/cattleLots";
 import LoteInfoScreen from "../components/LoteInfoScreen";
-import VideoScreen from "../components/VideoScreen";
+import LiveImageScreen from "../components/LiveImageScreen";
 import PujaPanel from "../components/PujaPanel";
 import EventSource from 'react-native-event-source';
 import useEventosWS from "../services/useEventosWS";
@@ -130,10 +129,6 @@ export default function HomeScreen({ navigation, route }) {
             ? displayCounter + Number(incrementoServidor)
             : siguientePujaLocal;
 
-    const [source, setSource] = useState({
-        uri: videoLote,
-    });
-    const [isError, setIsError] = useState(false);
     const [isBidding, setIsBidding] = useState(false);
     const ws = useRef(null);
     const lastUserBidValueRef = useRef(null);
@@ -145,6 +140,15 @@ export default function HomeScreen({ navigation, route }) {
     useEventosWS(remateid, (mensaje) => {
         if (mensaje === "FIN_REMATE") {
             setRemateFinalizado(true);
+        } else {
+            try {
+                const data = typeof mensaje === "string" ? JSON.parse(mensaje) : mensaje;
+                if (data?.tipo === "FECHA_FIN" && data.fechaFin) {
+                    setRemateFechaFin(String(data.fechaFin));
+                }
+            } catch {
+                /* mensaje plano u otro evento */
+            }
         }
         procesarEvento(mensaje, navigation, remateid, remateNombre);
     });
@@ -221,6 +225,7 @@ usePujaWebSocket({
     setShowStatus,
     setLeaderUserId,
     setIncrementoSiguiente: setIncrementoServidor,
+    setFechaFin: setRemateFechaFin,
 
     pendingUserBidRef,
     lastUserBidValueRef,
@@ -551,27 +556,6 @@ usePujaWebSocket({
         }
     }, [counter, myBidMonto, leaderUserId, userId]);
 
-    useEffect(() => {
-        let interval;
-        if (isError) {
-            // intentar reconectar cada 5 segundos
-            interval = setInterval(() => {
-                setSource({ uri: videoLote, key: Date.now() });
-
-                setIsError(false);
-            }, 1000);
-        }
-        return () => clearInterval(interval);
-    }, [isError]);
-
-    const player = useVideoPlayer(
-        { uri: videoLote },
-        (player) => {
-            player.loop = true;
-            player.play();
-        }
-    );
-
     const incrementCounter = async () => {
     if (remateFinalizado) {
         setStatusMessage("Prelance finalizado");
@@ -647,6 +631,7 @@ usePujaWebSocket({
         }
         let finalMonto = null;
         let incrementoSrv = null;
+        let fechaFinSrv = null;
         const asNumber = Number(incBody);
         if (incBody && /^-?\d+$/.test(incBody.trim())) {
             finalMonto = asNumber;
@@ -656,6 +641,9 @@ usePujaWebSocket({
                 finalMonto = Number(data.valor);
                 if (data.incrementoSiguiente != null) {
                     incrementoSrv = Number(data.incrementoSiguiente);
+                }
+                if (data.fechaFin) {
+                    fechaFinSrv = String(data.fechaFin);
                 }
             } catch {
                 finalMonto = Number.NaN;
@@ -667,6 +655,9 @@ usePujaWebSocket({
         setCounter(finalMonto);
         if (incrementoSrv != null && Number.isFinite(incrementoSrv)) {
             setIncrementoServidor(incrementoSrv);
+        }
+        if (fechaFinSrv) {
+            setRemateFechaFin(fechaFinSrv);
         }
         lastUserBidValueRef.current = finalMonto;
         pendingUserBidRef.current = true;
@@ -753,8 +744,8 @@ usePujaWebSocket({
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={styles.scrollContent}
             >
-                {/* Video promocional */}
-                <VideoScreen videoUri={videoLote} />
+                {/* Imagen en vivo del lote (no YouTube) */}
+                <LiveImageScreen imageUri={videoLote} />
 
                 <View style={styles.loteInfoBlock}>
                     <View style={styles.loteInfoRow}>
