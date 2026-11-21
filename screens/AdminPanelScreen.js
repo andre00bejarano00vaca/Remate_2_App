@@ -48,6 +48,8 @@ import SideMenu from "../components/SideMenu";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { File } from "expo-file-system";
 import { generarContratoParaLote } from "../services/contratoService";
+import RemateEnVivoAdminCard from "../modules/remateEnVivo/components/RemateEnVivoAdminCard";
+import { isModoEnVivo } from "../modules/remateEnVivo/services/remateEnVivoApi";
 
 const TAB_SCROLL_EXTRA_BOTTOM = 32;
 
@@ -929,6 +931,16 @@ export default function AdminPanelScreen({ navigation }) {
                 <Text style={stylesCardRemate.subtitle}>
                   Estado: {a.estado?.trim() || "Sin estado"}
                 </Text>
+                <Text style={stylesCardRemate.subtitle}>
+                  Modo: {isModoEnVivo(a) ? "Remate en vivo" : "Prelance"}
+                </Text>
+
+                {isModoEnVivo(a) && (
+                  <RemateEnVivoAdminCard
+                    remate={a}
+                    onUpdated={() => loadAuctions(auctionPage)}
+                  />
+                )}
 
                 {isRemateFinalizado(a.estado) ? (
                   <Chip
@@ -1451,6 +1463,8 @@ export default function AdminPanelScreen({ navigation }) {
                   visible: rest.visible !== false,
                   bannerUrl: rest.bannerUrl || null,
                   cabana: rest.cabana?.id ? { id: rest.cabana.id } : null,
+                  modoOperacion: rest.modoOperacion || "PRELANCE",
+                  urlTransmision: rest.urlTransmision || null,
                 };
 
                 /*

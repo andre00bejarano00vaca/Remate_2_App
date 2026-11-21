@@ -21,6 +21,7 @@ import { isFechaInicioAlcanzada } from "../utils/businessDateTime";
 
 import AppHeader from "../components/AppHeader";
 import SideMenu from "../components/SideMenu";
+import { isModoEnVivo } from "../modules/remateEnVivo/services/remateEnVivoApi";
 
 const PAGE_SIZE = 20;
 
@@ -172,7 +173,11 @@ export default function RematesListScreen({ navigation }) {
           accessibilityLabel={item?.nombre || "Prelance"}
           onPress={async () => {
            await AsyncStorage.setItem('remate', `${item.id}`);
-           navigation.navigate('LotesList', { remate: item });
+           if (isModoEnVivo(item)) {
+             navigation.navigate('RemateEnVivo', { remate: item });
+           } else {
+             navigation.navigate('LotesList', { remate: item });
+           }
          }}
         >
           <Card style={styles.card}>

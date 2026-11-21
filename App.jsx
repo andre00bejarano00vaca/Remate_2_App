@@ -15,6 +15,7 @@ import LoteListScreen from "./screens/LoteListScreen";
 import HomeScreen from "./screens/HomeScreen";
 import PendingApprovalScreen from "./screens/PendingApprovalScreen";
 import AdminPanelScreen from "./screens/AdminPanelScreen";
+import RemateEnVivoScreen from "./modules/remateEnVivo/screens/RemateEnVivoScreen";
 import useOutbidWatcher from "./hook/useOutbidWatcher";
 import usePushNotifications from "./hook/usePushNotifications";
 import { navigationRef } from "./services/navigationRef";
@@ -89,6 +90,7 @@ export default function App() {
             <Stack.Screen name="RemateDetail" component={RemateDetailScreen} />
             <Stack.Screen name="LotesList" component={LoteListScreen} />
             <Stack.Screen name="LoteDetail" component={LoteDetailScreenWrapper} />
+            <Stack.Screen name="RemateEnVivo" component={RemateEnVivoScreen} />
             <Stack.Screen name="PendingApproval" component={PendingApprovalScreen} />
             <Stack.Screen name="AdminPanel" component={AdminPanelScreen} />
           </Stack.Navigator>

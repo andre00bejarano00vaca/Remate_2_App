@@ -424,7 +424,7 @@ export default function AuctionModal({
       setUseCustomRegla(hasRegla);
       setTramosUI(reglaToUI(regla));
     } else {
-      setAuction({});
+      setAuction({ modoOperacion: 'PRELANCE' });
 
       setStartDate(undefined);
       setEndDate(undefined);
@@ -783,6 +783,49 @@ export default function AuctionModal({
             }
             style={styles.input}
           />
+
+          <Text style={styles.sectionLabel}>Modo de operación</Text>
+          <RadioButton.Group
+            value={auction?.modoOperacion || 'PRELANCE'}
+            onValueChange={(value) =>
+              setAuction((p) => ({
+                ...p,
+                modoOperacion: value,
+              }))
+            }
+          >
+            <List.Item
+              title="Prelance (lista de lotes)"
+              onPress={() =>
+                setAuction((p) => ({ ...p, modoOperacion: 'PRELANCE' }))
+              }
+              right={() => <RadioButton value="PRELANCE" />}
+            />
+            <List.Item
+              title="Remate en vivo (una transmisión)"
+              onPress={() =>
+                setAuction((p) => ({ ...p, modoOperacion: 'EN_VIVO' }))
+              }
+              right={() => <RadioButton value="EN_VIVO" />}
+            />
+          </RadioButton.Group>
+
+          {(auction?.modoOperacion || 'PRELANCE') === 'EN_VIVO' && (
+            <TextInput
+              label="URL transmisión del remate"
+              value={auction?.urlTransmision || ''}
+              onChangeText={(t) =>
+                setAuction((p) => ({
+                  ...p,
+                  urlTransmision: t,
+                }))
+              }
+              style={styles.input}
+              placeholder="https://camara.../snapshot.jpg"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          )}
 
           {/* =======================
               CABAÑA
