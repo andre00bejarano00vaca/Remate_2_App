@@ -57,9 +57,13 @@ export default function BidCorrectionModal({
         return;
       }
 
+      const token = await AsyncStorage.getItem("authToken");
       await axios.put(
         `${apiBaseUrl}/contador/corregir/pujaid/${id}/remateid/${remateId}/loteid/${loteId}`,
-        { nuevoValor: Math.round(numericValue) }
+        { nuevoValor: Math.round(numericValue) },
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        }
       );
 
       onCorrect?.();

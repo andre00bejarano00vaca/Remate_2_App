@@ -621,6 +621,9 @@ usePujaWebSocket({
         console.log(`[PUJA] 4. POST /contador/incrementar ${elapsed()}`, { userId });
         const incRes = await fetch(incrementUrl, {
             method: "POST",
+            headers: {
+                ...(await getAuthHeader()),
+            },
         });
         const incBody = await incRes.text();
         if (!incRes.ok) {

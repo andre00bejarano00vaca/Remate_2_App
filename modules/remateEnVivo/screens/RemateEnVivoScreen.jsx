@@ -246,9 +246,13 @@ export default function RemateEnVivoScreen({ route, navigation }) {
         await AsyncStorage.setItem("userId", String(uid));
       }
 
+      const token = await AsyncStorage.getItem("authToken");
       const incRes = await fetch(
         `${apiBaseUrl}/contador/incrementar/${remateId}/${loteId}?userId=${encodeURIComponent(uid)}`,
-        { method: "POST" }
+        {
+          method: "POST",
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        }
       );
       const incBody = await incRes.text();
       if (!incRes.ok) {
