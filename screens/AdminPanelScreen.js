@@ -120,12 +120,13 @@ export default function AdminPanelScreen({ navigation }) {
     };
   }, []);
 
-  const ROLE_PRIORITY = { 1: 1, 3: 2, 2: 3, 4: 4 }; // CLIENTE < COLABORADOR < ADMIN < SUPER_USUARIO
+  const ROLE_PRIORITY = { 1: 1, 5: 1, 3: 2, 2: 3, 4: 4 }; // CLIENTE / CABAÑERO < COLABORADOR < ADMIN < SUPER_USUARIO
   const ROLE_OPTIONS = [
     { id: 1, name: "CLIENTE" },
     { id: 2, name: "ADMIN" },
     { id: 3, name: "COLABORADOR" },
     { id: 4, name: "SUPER_USUARIO" },
+    { id: 5, name: "CABAÑERO" },
   ];
   const editableRoleOptions = ROLE_OPTIONS
     .filter(r => r.id !== 4)
