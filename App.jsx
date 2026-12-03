@@ -16,6 +16,8 @@ import HomeScreen from "./screens/HomeScreen";
 import PendingApprovalScreen from "./screens/PendingApprovalScreen";
 import AdminPanelScreen from "./screens/AdminPanelScreen";
 import RemateEnVivoScreen from "./modules/remateEnVivo/screens/RemateEnVivoScreen";
+import MisLotesGanadosScreen from "./screens/MisLotesGanadosScreen";
+import MisLotesGanadosDetalleScreen from "./screens/MisLotesGanadosDetalleScreen";
 import useOutbidWatcher from "./hook/useOutbidWatcher";
 import usePushNotifications from "./hook/usePushNotifications";
 import { navigationRef } from "./services/navigationRef";
@@ -91,6 +93,11 @@ export default function App() {
             <Stack.Screen name="LotesList" component={LoteListScreen} />
             <Stack.Screen name="LoteDetail" component={LoteDetailScreenWrapper} />
             <Stack.Screen name="RemateEnVivo" component={RemateEnVivoScreen} />
+            <Stack.Screen name="MisLotesGanados" component={MisLotesGanadosScreen} />
+            <Stack.Screen
+              name="MisLotesGanadosDetalle"
+              component={MisLotesGanadosDetalleScreen}
+            />
             <Stack.Screen name="PendingApproval" component={PendingApprovalScreen} />
             <Stack.Screen name="AdminPanel" component={AdminPanelScreen} />
           </Stack.Navigator>

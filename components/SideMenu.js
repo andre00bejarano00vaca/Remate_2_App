@@ -19,7 +19,7 @@ export default function SideMenu({
 
   const logout = async () => {
     try {
-      await AsyncStorage.multiRemove(["usuario", "isLoggedIn", "rol", "authToken"]);
+      await AsyncStorage.multiRemove(["usuario", "isLoggedIn", "rol", "authToken", "userId"]);
     } finally {
       onClose?.();
       navigation.reset({
@@ -49,6 +49,14 @@ export default function SideMenu({
             <TouchableOpacity style={styles.item} onPress={() => navigateTo("RematesList")}>
               <IconButton icon="home" size={20} iconColor={CattleColors.primary} />
               <Text style={styles.itemText}>Prelances</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.item}
+              onPress={() => navigateTo("MisLotesGanados")}
+            >
+              <IconButton icon="trophy" size={20} iconColor={CattleColors.primary} />
+              <Text style={styles.itemText}>Mis lotes ganados</Text>
             </TouchableOpacity>
 
             {remate && (
