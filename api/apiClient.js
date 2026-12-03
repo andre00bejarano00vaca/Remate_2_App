@@ -18,7 +18,7 @@ apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     if (error?.response?.status === 401) {
-      await AsyncStorage.multiRemove(["authToken", "isLoggedIn", "usuario", "rol"]);
+      await AsyncStorage.multiRemove(["authToken", "isLoggedIn", "usuario", "rol", "userId"]);
     }
     return Promise.reject(error);
   }

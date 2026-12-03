@@ -14,7 +14,8 @@ export default function useEventosWS(idRemate, onMessage) {
       onMessageRef.current?.(event.data);
     };
 
-    socket.onerror = (err) => console.error("[EVENTOS WS] error:", err);
+    // No usar console.error: LogBox lo muestra como overlay rojo en cada corte de red.
+    socket.onerror = (err) => console.log("[EVENTOS WS] error:", err?.message || err);
 
     return () => socket.close();
   }, [idRemate]);

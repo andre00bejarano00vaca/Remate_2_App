@@ -237,7 +237,7 @@ export default function usePujaWebSocket({
                     applyEstado(estado);
                 }
             } catch (error) {
-                console.error('[PUJA WS] error fetch contador:', error);
+                console.log('[PUJA WS] error fetch contador:', error?.message || error);
             }
         };
 
@@ -298,7 +298,8 @@ export default function usePujaWebSocket({
             };
 
             socket.onerror = (error) => {
-                console.error('[PUJA WS] error:', error.message || error);
+              // No usar console.error: LogBox lo muestra como overlay rojo en cada corte de red.
+              console.log('[PUJA WS] error:', error?.message || error);
             };
 
             socket.onclose = (event) => {
