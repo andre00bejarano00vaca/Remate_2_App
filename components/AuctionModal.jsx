@@ -327,6 +327,7 @@ import IncrementosReglaEditor, {
   reglaToUI,
   uiToRegla,
 } from './IncrementosReglaEditor';
+import SearchableCheckList from './SearchableCheckList';
 
 import {
   DatePickerModal,
@@ -595,6 +596,14 @@ export default function AuctionModal({
      Guardar
   ======================= */
 
+  // Un remate puede tener varias cabañas. Los remates antiguos solo traen `cabana`.
+  const cabanasSeleccionadas =
+    Array.isArray(auction?.cabanas) && auction.cabanas.length > 0
+      ? auction.cabanas
+      : auction?.cabana?.id
+        ? [auction.cabana]
+        : [];
+
   const guardar = () => {
     let reglaIncremento = null;
     if (useCustomRegla) {
@@ -831,47 +840,27 @@ export default function AuctionModal({
               CABAÑA
           ======================= */}
 
-          <Text style={styles.sectionLabel}>Cabaña</Text>
-          <RadioButton.Group
-            value={auction?.cabana?.id}
-            onValueChange={(value) => {
-              const c = cabanas.find(
-                (x) => x.id === value
-              );
-
-              setAuction((p) => ({
-                ...p,
-                cabana: c
-                  ? {
-                      id: c.id,
-                      nombre: c.nombre,
-                    }
-                  : {
-                      id: value,
-                    },
-              }));
-            }}
-          >
-            {cabanas?.map((c) => (
-              <List.Item
-                key={c.id}
-                title={c.nombre}
-                onPress={() => {
-                  setAuction((p) => ({
-                    ...p,
-                    cabana: {
-                      id: c.id,
-                      nombre: c.nombre,
-                    },
-                  }));
-                }}
-                right={() => (
-                  <RadioButton value={c.id} />
-                )}
-                style={styles.selectItem}
-              />
-            ))}
-          </RadioButton.Group>
+          <Text style={styles.sectionLabel}>Cabañas del remate</Text>
+          <SearchableCheckList
+            items={cabanas}
+            values={cabanasSeleccionadas.map((c) => c.id)}
+            searchPlaceholder="Buscar cabaña"
+            emptyText="No hay cabañas disponibles"
+            onChange={(ids, items) =>
+              setAuction((p) => {
+                // La cabaña principal se conserva si sigue marcada; si no, pasa a ser la primera.
+                const principal =
+                  items.find((c) => c.id === p?.cabana?.id) || items[0] || null;
+                return {
+                  ...p,
+                  cabana: principal
+                    ? { id: principal.id, nombre: principal.nombre }
+                    : null,
+                  cabanas: items.map((c) => ({ id: c.id, nombre: c.nombre })),
+                };
+              })
+            }
+          />
 
           {/* =======================
               BANNER

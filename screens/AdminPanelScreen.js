@@ -26,8 +26,9 @@ import {
 import { CattleColors } from "../styles/colors";
 import { List, RadioButton, Switch, DateTimePicker } from "react-native-paper";
 import AuctionModal from "../components/AuctionModal";
+import SearchableRadioList from "../components/SearchableRadioList";
 
-import { getUsersPaginado, createteUser } from "../services/userService";
+import { getUsersPaginado, createteUser, getCabaneros } from "../services/userService";
 import { getAuctions, getAuctionsPaginado, getAuctionById, createAuction, updateAuction, updateAuctionRegla, deleteAuction } from "../services/auctionService";
 import { getLots, getLotsPaginado, createLot, updateLot, deleteLot } from "../services/lotService";
 import { getBidsPaginado, createBid, updateBid, deleteBid } from "../services/bidService";
@@ -57,6 +58,23 @@ const isRemateFinalizado = (estado) =>
   String(estado ?? "")
     .trim()
     .toLowerCase() === "finalizado";
+
+/**
+ * Cabañas que participan en un remate: la principal (`cabana`) más las de `cabanas`.
+ * Un remate sin cabañas devuelve [] (no restringe la elección en los lotes).
+ */
+const cabanasDeRemate = (remate) => {
+  const porId = new Map();
+  if (remate?.cabana?.id != null) porId.set(remate.cabana.id, remate.cabana);
+  (remate?.cabanas ?? []).forEach((c) => {
+    if (c?.id != null) porId.set(c.id, c);
+  });
+  return [...porId.values()];
+};
+
+/** Mensaje del servidor (`{ error }`) si lo hay; si no, el genérico. */
+const mensajeDeError = (error, porDefecto) =>
+  error?.response?.data?.error || porDefecto;
 
 export default function AdminPanelScreen({ navigation }) {
 
@@ -219,6 +237,18 @@ export default function AdminPanelScreen({ navigation }) {
   //cabanas
   const [cabanas, setCabanas] = useState([]);
   const [cabanasForSelect, setCabanasForSelect] = useState([]);
+  // Usuarios con rol CABAÑERO: candidatos a responsable de una cabaña
+  const [cabaneros, setCabaneros] = useState([]);
+  // Un lote solo admite cabañas del remate elegido (el servidor también lo exige).
+  const cabanasParaLote = (() => {
+    const remate = auctions.find(
+      (r) => String(r.id) === String(editingLot?.remate?.id)
+    );
+    const permitidas = cabanasDeRemate(remate);
+    if (permitidas.length === 0) return cabanasForSelect;
+    const ids = new Set(permitidas.map((c) => c.id));
+    return cabanasForSelect.filter((c) => ids.has(c.id));
+  })();
   const [cabanaPage, setCabanaPage] = useState(0);
   const [cabanaTotalPages, setCabanaTotalPages] = useState(0);
   const [cabanaTotalElements, setCabanaTotalElements] = useState(0);
@@ -301,6 +331,17 @@ export default function AdminPanelScreen({ navigation }) {
       loadCabanasForSelect();
     }
   }, [showAuctionModal, showLotModal]);
+
+  // Cabañeros para elegir al responsable al crear/editar una cabaña
+  useEffect(() => {
+    if (!showCabanaModal) return;
+    getCabaneros()
+      .then((data) => setCabaneros(Array.isArray(data) ? data : []))
+      .catch((error) => {
+        console.error("Error cargando cabañeros:", error);
+        setCabaneros([]);
+      });
+  }, [showCabanaModal]);
 
   const applyPage = (data, setters) => {
     const content = data?.content ?? [];
@@ -451,7 +492,7 @@ export default function AdminPanelScreen({ navigation }) {
       return saved;
     } catch (error) {
       clearCardFeedback();
-      Alert.alert("Error", "No se pudo procesar el lote");
+      Alert.alert("Error", mensajeDeError(error, "No se pudo procesar el lote"));
       throw error;
     } finally {
       setLoading(false);
@@ -648,7 +689,7 @@ export default function AdminPanelScreen({ navigation }) {
       return saved;
     } catch (error) {
       clearCardFeedback();
-      Alert.alert("Error", "No se pudo procesar la cabaña");
+      Alert.alert("Error", mensajeDeError(error, "No se pudo procesar la cabaña"));
       throw error;
     } finally {
       setLoading(false);
@@ -928,7 +969,12 @@ export default function AdminPanelScreen({ navigation }) {
                 <Text style={stylesCardRemate.subtitle}>Hora de Inicio: {hora}</Text>
                 <Text style={stylesCardRemate.subtitle}>Fecha de Finalización : {fechaFin}</Text>
                 <Text style={stylesCardRemate.subtitle}>Hora de Finalización: {horaFin}</Text>
-                <Text style={stylesCardRemate.subtitle}>Cabaña: {a.cabana?.nombre}</Text>
+                <Text style={stylesCardRemate.subtitle}>
+                  {(a.cabanas?.length || 0) > 1 ? "Cabañas" : "Cabaña"}:{" "}
+                  {(a.cabanas?.length ? a.cabanas : a.cabana ? [a.cabana] : [])
+                    .map((c) => c.nombre)
+                    .join(", ") || "—"}
+                </Text>
                 <Text style={stylesCardRemate.subtitle}>
                   Estado: {a.estado?.trim() || "Sin estado"}
                 </Text>
@@ -1125,7 +1171,9 @@ export default function AdminPanelScreen({ navigation }) {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.userName}>{c.nombre}</Text>
                   <Text style={styles.userEmail}>Teléfono: {c.telefono}</Text>
-
+                  <Text style={styles.userEmail}>
+                    Responsable: {c.responsable?.nombre || c.responsable?.username || "Sin asignar"}
+                  </Text>
                 </View>
 
                 <View style={styles.actionButtons}>
@@ -1464,6 +1512,10 @@ export default function AdminPanelScreen({ navigation }) {
                   visible: rest.visible !== false,
                   bannerUrl: rest.bannerUrl || null,
                   cabana: rest.cabana?.id ? { id: rest.cabana.id } : null,
+                  // Todas las cabañas del remate; `cabana` queda como la principal.
+                  ...(Array.isArray(rest.cabanas)
+                    ? { cabanas: rest.cabanas.map((c) => ({ id: c.id })) }
+                    : {}),
                   modoOperacion: rest.modoOperacion || "PRELANCE",
                   urlTransmision: rest.urlTransmision || null,
                 };
@@ -1683,8 +1735,8 @@ export default function AdminPanelScreen({ navigation }) {
                   }
                   value={editingLot?.cabana?.id || null}
                 >
-                  {Array.isArray(cabanasForSelect) && cabanasForSelect.length > 0 ? (
-                    cabanasForSelect.map((c) => (
+                  {Array.isArray(cabanasParaLote) && cabanasParaLote.length > 0 ? (
+                    cabanasParaLote.map((c) => (
                       <List.Item
                         key={c.id}
                         title={c.nombre}
@@ -1706,10 +1758,20 @@ export default function AdminPanelScreen({ navigation }) {
                 <Text style={styles.modalSectionLabel}>Prelance</Text>
                 <RadioButton.Group
                   onValueChange={(value) =>
-                    setEditingLot((prev) => ({
-                      ...prev,
-                      remate: { id: value },
-                    }))
+                    setEditingLot((prev) => {
+                      // Si la cabaña elegida no participa en el nuevo remate, hay que volver a elegirla.
+                      const permitidas = cabanasDeRemate(
+                        auctions.find((r) => String(r.id) === String(value))
+                      );
+                      const cabanaOk =
+                        permitidas.length === 0 ||
+                        permitidas.some((c) => c.id === prev?.cabana?.id);
+                      return {
+                        ...prev,
+                        cabana: cabanaOk ? prev?.cabana : null,
+                        remate: { id: value },
+                      };
+                    })
                   }
                   value={editingLot?.remate?.id || null}
                 >
@@ -1805,13 +1867,30 @@ export default function AdminPanelScreen({ navigation }) {
                     setEditingCabana((prev) => ({ ...prev, telefono: text }))
                   }
                 />
+
+                <Text style={styles.modalSectionLabel}>Responsable (CABAÑERO)</Text>
+                <SearchableRadioList
+                  items={cabaneros}
+                  value={editingCabana?.responsable?.id || null}
+                  getLabel={(u) => (u?.nombre ? `${u.nombre} — ${u.username}` : u?.username)}
+                  searchPlaceholder="Buscar cabañero"
+                  emptyText="No hay usuarios con rol CABAÑERO. Creá uno en Usuarios."
+                  onChange={(id, item) =>
+                    setEditingCabana((prev) => ({
+                      ...prev,
+                      responsable: item
+                        ? { id: item.id, nombre: item.nombre, username: item.username }
+                        : { id },
+                    }))
+                  }
+                />
               </ScrollView>
 
               <View style={styles.modalFooter}>
                 <Button
                   mode="contained"
                   loading={modalSaving}
-                  disabled={modalSaving}
+                  disabled={modalSaving || !editingCabana?.responsable?.id}
                   onPress={async () => {
                     setModalSaving(true);
                     try {

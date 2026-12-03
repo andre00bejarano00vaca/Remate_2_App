@@ -6,6 +6,12 @@ export const getUsers = async () => {
 };
 
 /** Respuesta: { content, page, size, totalElements, totalPages, first, last } */
+/** Usuarios con rol CABAÑERO (candidatos a responsable de una cabaña). */
+export const getCabaneros = async () => {
+  const response = await apiClient.get("/usuarios/cabaneros");
+  return response.data;
+};
+
 export const getUsersPaginado = async ({ page = 0, size = 20 } = {}) => {
   const response = await apiClient.get("/usuarios/paginado", {
     params: { page, size },
