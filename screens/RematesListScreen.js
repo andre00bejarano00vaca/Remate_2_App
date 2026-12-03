@@ -49,9 +49,64 @@ export default function RematesListScreen({ navigation }) {
   const [menuVisible, setMenuVisible] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [inicioTick, setInicioTick] = useState(0);
+  /** ratio width/height por remate — el frame se adapta al flyer real */
+  const [bannerRatios, setBannerRatios] = useState({});
+  const bannerRatioFetching = useRef(new Set());
   const hasLoadedRef = useRef(false);
   const rematesRef = useRef(remates);
   rematesRef.current = remates;
+
+  const rememberBannerRatio = useCallback((id, w, h) => {
+    if (!id || !w || !h) return;
+    const next = w / h;
+    if (!(next > 0.15 && next < 6)) return;
+    setBannerRatios((prev) =>
+      prev[id] === next ? prev : { ...prev, [id]: next }
+    );
+  }, []);
+
+  const resolveBannerUrl = useCallback((item) => {
+    const rawImageUrl = [
+      item?.bannerUrl,
+      item?.banner,
+      item?.imagenUrl,
+      item?.flyerUrl,
+    ].find((value) => typeof value === "string" && value.trim() !== "");
+
+    if (!rawImageUrl) return "";
+    if (
+      rawImageUrl.startsWith("http://") ||
+      rawImageUrl.startsWith("https://") ||
+      rawImageUrl.startsWith("data:")
+    ) {
+      return rawImageUrl;
+    }
+    return `${apiBaseUrl}${rawImageUrl.startsWith("/") ? "" : "/"}${rawImageUrl}`;
+  }, []);
+
+  // Precargar ratios reales (en Android onLoad a veces no trae width/height)
+  useFocusEffect(
+    useCallback(() => {
+      rematesParaListado(remates).forEach((item) => {
+        const id = item?.id;
+        const url = resolveBannerUrl(item);
+        if (!id || !url || bannerRatios[id] || bannerRatioFetching.current.has(id)) {
+          return;
+        }
+        bannerRatioFetching.current.add(id);
+        Image.getSize(
+          url,
+          (w, h) => {
+            rememberBannerRatio(id, w, h);
+            bannerRatioFetching.current.delete(id);
+          },
+          () => {
+            bannerRatioFetching.current.delete(id);
+          }
+        );
+      });
+    }, [remates, bannerRatios, resolveBannerUrl, rememberBannerRatio, inicioTick])
+  );
 
   const loadRole = useCallback(async () => {
     try {
@@ -142,6 +197,7 @@ export default function RematesListScreen({ navigation }) {
         "isLoggedIn",
         "rol",
         "authToken",
+        "userId",
       ]);
     } finally {
       navigation.reset({
@@ -153,18 +209,12 @@ export default function RematesListScreen({ navigation }) {
 
   const renderItem = useCallback(
     ({ item }) => {
-      const rawImageUrl = [
-        item?.bannerUrl,
-        item?.banner,
-        item?.imagenUrl,
-        item?.flyerUrl,
-      ].find((value) => typeof value === "string" && value.trim() !== "");
-
-      const imageUrl = rawImageUrl
-        ? rawImageUrl.startsWith("http://") || rawImageUrl.startsWith("https://") || rawImageUrl.startsWith("data:")
-          ? rawImageUrl
-          : `${apiBaseUrl}${rawImageUrl.startsWith("/") ? "" : "/"}${rawImageUrl}`
-        : "";
+      const imageUrl = resolveBannerUrl(item);
+      const ratio = bannerRatios[item.id];
+      // Sin ratio aún: marco neutro (no landscape 3:2 que “zoomeaba” flyers).
+      const aspectRatio =
+        typeof ratio === "number" && ratio > 0.15 && ratio < 6 ? ratio : 1;
+      const knownRatio = typeof ratio === "number";
 
       return (
         <TouchableOpacity
@@ -172,25 +222,50 @@ export default function RematesListScreen({ navigation }) {
           accessibilityRole="button"
           accessibilityLabel={item?.nombre || "Prelance"}
           onPress={async () => {
-           await AsyncStorage.setItem('remate', `${item.id}`);
-           if (isModoEnVivo(item)) {
-             navigation.navigate('RemateEnVivo', { remate: item });
-           } else {
-             navigation.navigate('LotesList', { remate: item });
-           }
-         }}
+            await AsyncStorage.setItem("remate", `${item.id}`);
+            if (isModoEnVivo(item)) {
+              navigation.navigate("RemateEnVivo", { remate: item });
+            } else {
+              navigation.navigate("LotesList", { remate: item });
+            }
+          }}
         >
-          <Card style={styles.card}>
-            <Image
-              source={imageUrl ? { uri: imageUrl } : DefaultRemate}
-              resizeMode="cover"
-              style={styles.banner}
-            />
+          <Card style={styles.card} mode="contained">
+            <View style={styles.cardClip}>
+              <View style={[styles.bannerFrame, { aspectRatio }]}>
+                <Image
+                  source={imageUrl ? { uri: imageUrl } : DefaultRemate}
+                  resizeMode={knownRatio ? "cover" : "contain"}
+                  style={styles.banner}
+                  onLoad={(e) => {
+                    if (!imageUrl) return;
+                    const src = e?.nativeEvent?.source;
+                    rememberBannerRatio(
+                      item.id,
+                      Number(src?.width),
+                      Number(src?.height)
+                    );
+                  }}
+                />
+                {isModoEnVivo(item) ? (
+                  <View style={styles.vivoBadge}>
+                    <Text style={styles.vivoBadgeText}>EN VIVO</Text>
+                  </View>
+                ) : null}
+              </View>
+              {!!item?.nombre && (
+                <View style={styles.cardFooter}>
+                  <Text style={styles.cardTitle} numberOfLines={2}>
+                    {item.nombre}
+                  </Text>
+                </View>
+              )}
+            </View>
           </Card>
         </TouchableOpacity>
       );
     },
-    [navigation]
+    [navigation, bannerRatios, resolveBannerUrl, rememberBannerRatio]
   );
 
   if (loading) {
@@ -296,15 +371,58 @@ const styles = StyleSheet.create({
   card: {
     marginBottom: 18,
     borderRadius: 18,
-    overflow: "hidden",
     backgroundColor: CattleColors.white,
     ...CattleShadows.card,
   },
 
+  cardClip: {
+    borderRadius: 18,
+    overflow: "hidden",
+    backgroundColor: CattleColors.white,
+  },
+
+  bannerFrame: {
+    width: "100%",
+    maxHeight: 480,
+    backgroundColor: CattleColors.lightGray,
+    justifyContent: "center",
+    alignItems: "center",
+    position: "relative",
+  },
+
   banner: {
     width: "100%",
-    aspectRatio: 3 / 2, // 1536×1024
-    backgroundColor: CattleColors.lightGray,
+    height: "100%",
+  },
+
+  cardFooter: {
+    paddingHorizontal: 14,
+    paddingTop: 8,
+    paddingBottom: 12,
+    backgroundColor: CattleColors.white,
+  },
+
+  cardTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: CattleColors.primary,
+  },
+
+  vivoBadge: {
+    position: "absolute",
+    top: 12,
+    left: 12,
+    backgroundColor: "#C62828",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 4,
+    zIndex: 2,
+  },
+
+  vivoBadgeText: {
+    color: "#fff",
+    fontSize: 11,
+    fontWeight: "700",
   },
 
   empty: {

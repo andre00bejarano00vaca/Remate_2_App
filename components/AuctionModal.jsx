@@ -459,9 +459,9 @@ export default function AuctionModal({
 
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
-        allowsEditing: true,
-        aspect: [3, 2], // 1536×1024
-        quality: 0.8,
+        // Sin recorte forzado: los flyers suelen ser verticales
+        allowsEditing: false,
+        quality: 0.85,
       });
 
       if (result.canceled) {
@@ -830,7 +830,7 @@ export default function AuctionModal({
                 }))
               }
               style={styles.input}
-              placeholder="https://camara.../snapshot.jpg"
+              placeholder="https://…/whep  |  …/snapshot.jpg  |  …/index.m3u8"
               autoCapitalize="none"
               autoCorrect={false}
             />
@@ -881,7 +881,7 @@ export default function AuctionModal({
                     : bannerUrl,
                 }}
                 style={styles.banner}
-                resizeMode="cover"
+                resizeMode="contain"
               />
             </View>
           )}
@@ -1010,12 +1010,15 @@ const styles = StyleSheet.create({
 
   bannerContainer: {
     width: '100%',
-    aspectRatio: 3 / 2, // 1536×1024
+    aspectRatio: 3 / 4,
+    maxHeight: 360,
     marginTop: 8,
     marginBottom: 10,
     borderRadius: 8,
     overflow: 'hidden',
-    backgroundColor: '#eee',
+    backgroundColor: '#111',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   banner: {
