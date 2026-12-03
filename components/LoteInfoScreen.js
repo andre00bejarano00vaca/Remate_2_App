@@ -1,6 +1,7 @@
 import React from "react";
 import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { useRoute } from "@react-navigation/native";
+import { getFilledLoteExtraFields } from "../utils/loteExtraFields";
 
 export default function LoteInfoScreen() {
   const route = useRoute();
@@ -23,12 +24,27 @@ export default function LoteInfoScreen() {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Información del lote</Text>
         <Text style={styles.info}><Text style={styles.label}>ID:</Text> {lote.id}</Text>
-        <Text style={styles.info}><Text style={styles.label}>Raza:</Text> {lote.raza}</Text>
-        <Text style={styles.info}><Text style={styles.label}>Precio:</Text> {lote.precio}</Text>
-        <Text style={styles.info}><Text style={styles.label}>Prelance:</Text> {lote.prelance}</Text>
-        <Text style={styles.info}><Text style={styles.label}>Puja:</Text> {lote.puja}</Text>
-        <Text style={styles.info}><Text style={styles.label}>Estado:</Text> {lote.estado || "Sin estado"}</Text>
+        {lote.raza ? (
+          <Text style={styles.info}><Text style={styles.label}>Raza:</Text> {lote.raza}</Text>
+        ) : null}
+        {lote.precio != null && lote.precio !== "" ? (
+          <Text style={styles.info}><Text style={styles.label}>Precio:</Text> {lote.precio}</Text>
+        ) : null}
+        {lote.prelance != null && lote.prelance !== "" ? (
+          <Text style={styles.info}><Text style={styles.label}>Prelance:</Text> {lote.prelance}</Text>
+        ) : null}
+        {lote.puja != null && lote.puja !== "" ? (
+          <Text style={styles.info}><Text style={styles.label}>Puja:</Text> {lote.puja}</Text>
+        ) : null}
+        {lote.estado ? (
+          <Text style={styles.info}><Text style={styles.label}>Estado:</Text> {lote.estado}</Text>
+        ) : null}
         <Text style={styles.info}><Text style={styles.label}>Visible:</Text> {lote.visible ? "Sí" : "No"}</Text>
+        {getFilledLoteExtraFields(lote).map((f) => (
+          <Text key={f.key} style={styles.info}>
+            <Text style={styles.label}>{f.label}:</Text> {f.value}
+          </Text>
+        ))}
       </View>
 
       {/* Cabana */}

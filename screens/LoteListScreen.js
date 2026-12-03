@@ -14,6 +14,7 @@ import { CattleColors, CattleShadows } from "../styles/colors";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import AppHeader from "../components/AppHeader";
 import SideMenu from "../components/SideMenu";
+import LoteExtraInfo from "../components/LoteExtraInfo";
 import useEventosWS from "../services/useEventosWS";
 import { procesarEvento } from "../services/procesarEvento";
 export default function LotesListScreen({ route, navigation }) {
@@ -134,6 +135,7 @@ export default function LotesListScreen({ route, navigation }) {
               "isLoggedIn",
               "rol",
               "authToken",
+              "userId",
             ]);
           } finally {
             navigation.reset({
@@ -196,14 +198,31 @@ export default function LotesListScreen({ route, navigation }) {
                     <Text style={styles.cardTitle} numberOfLines={2}>
                       {item.nombre || item.name}
                     </Text>
-                    <Text style={styles.cardSubtitle} numberOfLines={1}>
-                      Cabaña: {item.cabana?.nombre ?? "-"} ·{" "}
-                      {item.raza || "Raza no indicada"}
+                    <Text style={styles.cardSubtitle} numberOfLines={2}>
+                      {[
+                        item.cabana?.nombre
+                          ? `Cabaña: ${item.cabana.nombre}`
+                          : null,
+                        item.raza || null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </Text>
-                    <Text style={styles.cardMeta}>
-                      Peso: {item.pesoPromedio || item.peso || "-"} kg · Prelance: $
-                      {item.prelance || 0}
-                    </Text>
+                    {(item.pesoPromedio || item.peso || item.prelance) ? (
+                      <Text style={styles.cardMeta}>
+                        {[
+                          item.pesoPromedio || item.peso
+                            ? `Peso: ${item.pesoPromedio || item.peso} kg`
+                            : null,
+                          item.prelance != null && item.prelance !== ""
+                            ? `Prelance: $${item.prelance}`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </Text>
+                    ) : null}
+                    <LoteExtraInfo lote={item} mode="inline" />
                   </View>
                   <Text style={styles.cardChip}>{item.estado || "Disponible"}</Text>
                 </Card.Content>

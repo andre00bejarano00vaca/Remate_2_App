@@ -43,6 +43,7 @@ import { apiBaseUrl } from "../config/env";
 import BidCorrectionModal from "../components/BidCorrectionModal"
 import finalizarLote from "../services/finalizarLote";
 import { DatePickerModal } from 'react-native-paper-dates';
+import LoteExtraInfo from "../components/LoteExtraInfo";
 import RematesScreen from "../components/RematesScreen";
 import AppHeader from "../components/AppHeader";
 import SideMenu from "../components/SideMenu";
@@ -241,7 +242,7 @@ export default function AdminPanelScreen({ navigation }) {
   const [cabaneros, setCabaneros] = useState([]);
   // Un lote solo admite cabañas del remate elegido (el servidor también lo exige).
   const cabanasParaLote = (() => {
-    const remate = auctions.find(
+    const remate = rematesForLotFilter.find(
       (r) => String(r.id) === String(editingLot?.remate?.id)
     );
     const permitidas = cabanasDeRemate(remate);
@@ -1076,7 +1077,10 @@ export default function AdminPanelScreen({ navigation }) {
                   <View style={{ flex: 1 }}>
                     {/* Nombre y raza */}
                     <Text style={styles.userName}>{l.nombre}</Text>
-                    <Text style={styles.userEmail}>Raza: {l.raza}</Text>
+                    {l.raza ? (
+                      <Text style={styles.userEmail}>Raza: {l.raza}</Text>
+                    ) : null}
+                    <LoteExtraInfo lote={l} mode="lines" />
 
                     {/* Información de precios */}
                     <View style={{ marginVertical: 5 }}>
@@ -1284,7 +1288,7 @@ export default function AdminPanelScreen({ navigation }) {
           onMenu={() => setMenuVisible(true)}
           onLogout={async () => {
             try {
-              await AsyncStorage.multiRemove(["usuario", "isLoggedIn", "rol", "authToken"]);
+              await AsyncStorage.multiRemove(["usuario", "isLoggedIn", "rol", "authToken", "userId"]);
             } finally {
               navigation.reset({
                 index: 0,
@@ -1713,6 +1717,25 @@ export default function AdminPanelScreen({ navigation }) {
                 />
 
                 <TextInput
+                  label="Orden de salida (1 = primero)"
+                  style={styles.input}
+                  keyboardType="numeric"
+                  value={
+                    editingLot?.ordenSalida != null
+                      ? String(editingLot.ordenSalida)
+                      : ""
+                  }
+                  onChangeText={(text) => {
+                    const n = parseInt(String(text).replace(/[^\d]/g, ""), 10);
+                    setEditingLot((prev) => ({
+                      ...prev,
+                      ordenSalida: Number.isFinite(n) ? n : null,
+                    }));
+                  }}
+                  placeholder="Ej: 1, 2, 3…"
+                />
+
+                <TextInput
                   label="Imagen en vivo (URL)"
                   style={styles.input}
                   value={editingLot?.video || ""}
@@ -1724,44 +1747,86 @@ export default function AdminPanelScreen({ navigation }) {
                   autoCorrect={false}
                 />
 
-                {/* Selectores sin Accordion: no pelean el scroll del modal */}
+                <TextInput
+                  label="Cantidad de animales"
+                  style={styles.input}
+                  value={editingLot?.cantidadAnimales || ""}
+                  onChangeText={(text) =>
+                    setEditingLot((prev) => ({ ...prev, cantidadAnimales: text }))
+                  }
+                  placeholder="Ej: 5 (vacas)"
+                />
+
+                <TextInput
+                  label="Clase"
+                  style={styles.input}
+                  value={editingLot?.clase || ""}
+                  onChangeText={(text) =>
+                    setEditingLot((prev) => ({ ...prev, clase: text }))
+                  }
+                  placeholder="Ej: toro"
+                />
+
+                <TextInput
+                  label="Edad"
+                  style={styles.input}
+                  value={editingLot?.edad || ""}
+                  onChangeText={(text) =>
+                    setEditingLot((prev) => ({ ...prev, edad: text }))
+                  }
+                  placeholder="Ej: 5 años"
+                />
+
+                <TextInput
+                  label="Lugar de procedencia"
+                  style={styles.input}
+                  value={editingLot?.lugarProcedencia || ""}
+                  onChangeText={(text) =>
+                    setEditingLot((prev) => ({ ...prev, lugarProcedencia: text }))
+                  }
+                  placeholder="Ej: Trinidad (Beni)"
+                />
+
+                <TextInput
+                  label="Hora de llegada"
+                  style={styles.input}
+                  value={editingLot?.horaLlegada || ""}
+                  onChangeText={(text) =>
+                    setEditingLot((prev) => ({ ...prev, horaLlegada: text }))
+                  }
+                  placeholder="Ej: 05:00"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+
+                {/* Selectores con búsqueda: no se descontrolan con muchas opciones */}
                 <Text style={styles.modalSectionLabel}>Cabaña</Text>
-                <RadioButton.Group
-                  onValueChange={(value) =>
+                <SearchableRadioList
+                  items={cabanasParaLote}
+                  value={editingLot?.cabana?.id || null}
+                  searchPlaceholder="Buscar cabaña"
+                  emptyText="No hay cabañas disponibles"
+                  onChange={(id, item) =>
                     setEditingLot((prev) => ({
                       ...prev,
-                      cabana: { id: value },
+                      cabana: item
+                        ? { id: item.id, nombre: item.nombre }
+                        : { id },
                     }))
                   }
-                  value={editingLot?.cabana?.id || null}
-                >
-                  {Array.isArray(cabanasParaLote) && cabanasParaLote.length > 0 ? (
-                    cabanasParaLote.map((c) => (
-                      <List.Item
-                        key={c.id}
-                        title={c.nombre}
-                        onPress={() =>
-                          setEditingLot((prev) => ({
-                            ...prev,
-                            cabana: { id: c.id },
-                          }))
-                        }
-                        right={() => <RadioButton value={c.id} />}
-                        style={styles.modalSelectItem}
-                      />
-                    ))
-                  ) : (
-                    <List.Item title="No hay cabañas disponibles" />
-                  )}
-                </RadioButton.Group>
+                />
 
                 <Text style={styles.modalSectionLabel}>Prelance</Text>
-                <RadioButton.Group
-                  onValueChange={(value) =>
+                <SearchableRadioList
+                  items={rematesForLotFilter}
+                  value={editingLot?.remate?.id || null}
+                  searchPlaceholder="Buscar prelance"
+                  emptyText="No hay prelances disponibles"
+                  onChange={(id, item) =>
                     setEditingLot((prev) => {
                       // Si la cabaña elegida no participa en el nuevo remate, hay que volver a elegirla.
                       const permitidas = cabanasDeRemate(
-                        auctions.find((r) => String(r.id) === String(value))
+                        rematesForLotFilter.find((r) => String(r.id) === String(id))
                       );
                       const cabanaOk =
                         permitidas.length === 0 ||
@@ -1769,31 +1834,13 @@ export default function AdminPanelScreen({ navigation }) {
                       return {
                         ...prev,
                         cabana: cabanaOk ? prev?.cabana : null,
-                        remate: { id: value },
+                        remate: item
+                          ? { id: item.id, nombre: item.nombre }
+                          : { id },
                       };
                     })
                   }
-                  value={editingLot?.remate?.id || null}
-                >
-                  {Array.isArray(auctions) && auctions.length > 0 ? (
-                    auctions.map((r) => (
-                      <List.Item
-                        key={r.id}
-                        title={r.nombre}
-                        onPress={() =>
-                          setEditingLot((prev) => ({
-                            ...prev,
-                            remate: { id: r.id, nombre: r.nombre },
-                          }))
-                        }
-                        right={() => <RadioButton value={r.id} />}
-                        style={styles.modalSelectItem}
-                      />
-                    ))
-                  ) : (
-                    <List.Item title="No hay prelances disponibles" />
-                  )}
-                </RadioButton.Group>
+                />
               </ScrollView>
 
               <View style={styles.modalFooter}>

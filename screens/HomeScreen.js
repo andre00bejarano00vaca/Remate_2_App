@@ -6,6 +6,8 @@ import { CattleColors, CattleShadows } from "../styles/colors";
 import { cattleLots } from "../data/cattleLots";
 import LoteInfoScreen from "../components/LoteInfoScreen";
 import LiveImageScreen from "../components/LiveImageScreen";
+import LoteExtraInfo from "../components/LoteExtraInfo";
+import { getFilledLoteExtraFields } from "../utils/loteExtraFields";
 import PujaPanel from "../components/PujaPanel";
 import EventSource from 'react-native-event-source';
 import useEventosWS from "../services/useEventosWS";
@@ -53,10 +55,6 @@ const isRemateFinalizado = (estado) =>
 
 
 const { width, height } = Dimensions.get('window');
-
-function cerrarPantallaRemate() {
-    navigation.navigate("RematesList"); // va a la lista de remates
-}
 
 
 export default function HomeScreen({ navigation, route }) {
@@ -703,6 +701,7 @@ usePujaWebSocket({
                 "isLoggedIn",
                 "rol",
                 "authToken",
+                "userId",
             ]);
         } catch (error) {
             console.error("Error limpiando sesión:", error);
@@ -793,14 +792,24 @@ usePujaWebSocket({
                         </Text>
                     </View>
 
-                    <View style={styles.loteInfoDivider} />
+                    {razaLote ? (
+                        <>
+                            <View style={styles.loteInfoDivider} />
+                            <View style={styles.loteInfoRow}>
+                                <Text style={styles.loteInfoLabel}>Raza</Text>
+                                <Text style={styles.loteInfoValor} numberOfLines={1}>
+                                    {razaLote}
+                                </Text>
+                            </View>
+                        </>
+                    ) : null}
 
-                    <View style={styles.loteInfoRow}>
-                        <Text style={styles.loteInfoLabel}>Raza</Text>
-                        <Text style={styles.loteInfoValor} numberOfLines={1}>
-                            {razaLote || "No indicada"}
-                        </Text>
-                    </View>
+                    {getFilledLoteExtraFields(loteParam).length > 0 ? (
+                        <>
+                            <View style={styles.loteInfoDivider} />
+                            <LoteExtraInfo lote={loteParam} mode="rows" />
+                        </>
+                    ) : null}
                 </View>
 
                 <PujaPanel
