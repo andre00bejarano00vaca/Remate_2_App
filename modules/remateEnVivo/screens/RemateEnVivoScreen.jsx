@@ -12,7 +12,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import AppHeader from "../../../components/AppHeader";
 import SideMenu from "../../../components/SideMenu";
-import LiveImageScreen from "../../../components/LiveImageScreen";
+import LiveTransmision from "../components/LiveTransmision";
+import LoteExtraInfo from "../../../components/LoteExtraInfo";
 import PujaPanel from "../../../components/PujaPanel";
 import useEventosWS from "../../../services/useEventosWS";
 import { procesarEvento } from "../../../services/procesarEvento";
@@ -309,7 +310,7 @@ export default function RemateEnVivoScreen({ route, navigation }) {
   };
 
   const logout = async () => {
-    await AsyncStorage.multiRemove(["usuario", "isLoggedIn", "rol", "authToken"]);
+    await AsyncStorage.multiRemove(["usuario", "isLoggedIn", "rol", "authToken", "userId"]);
     navigation.reset({ index: 0, routes: [{ name: "Login" }] });
   };
 
@@ -321,7 +322,7 @@ export default function RemateEnVivoScreen({ route, navigation }) {
         onLogout={logout}
       />
       <ScrollView contentContainerStyle={styles.content}>
-        <LiveImageScreen imageUri={transmisionUrl} />
+        <LiveTransmision url={transmisionUrl} />
 
         <View style={styles.info}>
           <Text style={styles.label}>Lote en pantalla</Text>
@@ -330,10 +331,19 @@ export default function RemateEnVivoScreen({ route, navigation }) {
               <Text style={styles.value}>
                 N° {numeroLote} — {loteActual.nombre || "Sin nombre"}
               </Text>
-              <Text style={styles.meta}>
-                Raza: {loteActual.raza || "—"} · Cabaña:{" "}
-                {loteActual.cabana?.nombre || "—"}
-              </Text>
+              {(loteActual.raza || loteActual.cabana?.nombre) ? (
+                <Text style={styles.meta}>
+                  {[
+                    loteActual.raza ? `Raza: ${loteActual.raza}` : null,
+                    loteActual.cabana?.nombre
+                      ? `Cabaña: ${loteActual.cabana.nombre}`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </Text>
+              ) : null}
+              <LoteExtraInfo lote={loteActual} mode="lines" />
               {(loteFinalizadoLocal || isLoteFinalizado(loteActual)) && (
                 <Text style={styles.closed}>Lote finalizado</Text>
               )}

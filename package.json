@@ -45,6 +45,7 @@
     "react-native-video": "^6.16.1",
     "react-native-web": "^0.21.2",
     "react-native-webview": "13.16.1",
+    "react-native-whip-whep": "^0.7.1",
     "react-native-youtube-iframe": "^2.4.1",
     "yup": "^1.7.0"
   },
