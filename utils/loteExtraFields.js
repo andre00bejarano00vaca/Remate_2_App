@@ -1,3 +1,30 @@
+/** "13599.02" → "13.599,02". Devuelve "" si no es un número. */
+export function formatBs(value) {
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n)) return "";
+  return n.toLocaleString("es-BO", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+/**
+ * Montos del lote a partir de peso promedio, precio por kg y cantidad.
+ * Devuelve null si faltan datos para calcular.
+ */
+export function calcularMontosLote(lote) {
+  if (!lote) return null;
+  const peso = Number(lote.pesoPromedioKg);
+  const precio = Number(lote.precioPorKg);
+  if (!Number.isFinite(peso) || !Number.isFinite(precio)) return null;
+  const porUnidad = peso * precio;
+  const cantidad = Number(lote.cantidadCabezas);
+  return {
+    porUnidad,
+    total: Number.isFinite(cantidad) ? porUnidad * cantidad : null,
+  };
+}
+
 /** Campos descriptivos opcionales del lote (solo se muestran si tienen valor). */
 export const LOTE_EXTRA_FIELD_DEFS = [
   { key: "cantidadAnimales", label: "Cantidad" },

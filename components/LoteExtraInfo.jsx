@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
-import { getFilledLoteExtraFields } from "../utils/loteExtraFields";
+import { calcularMontosLote, formatBs, getFilledLoteExtraFields } from "../utils/loteExtraFields";
 import { CattleColors } from "../styles/colors";
 
 /**
@@ -15,7 +15,7 @@ export default function LoteExtraInfo({
   lineStyle,
   style,
 }) {
-  const fields = getFilledLoteExtraFields(lote);
+  const fields = [...getFilledLoteExtraFields(lote), ...getMontosLote(lote)];
   if (fields.length === 0) return null;
 
   if (mode === "inline") {
@@ -54,6 +54,25 @@ export default function LoteExtraInfo({
       ))}
     </View>
   );
+}
+
+/** Peso, precio por kg y montos, solo cuando el lote los tiene cargados. */
+function getMontosLote(lote) {
+  const items = [];
+  if (lote?.pesoPromedioKg != null) {
+    items.push({ key: "peso", label: "Peso promedio", value: `${formatBs(lote.pesoPromedioKg)} kg` });
+  }
+  if (lote?.precioPorKg != null) {
+    items.push({ key: "precioKg", label: "Precio por kg", value: `${formatBs(lote.precioPorKg)} Bs` });
+  }
+  const montos = calcularMontosLote(lote);
+  if (montos) {
+    items.push({ key: "porUnidad", label: "Monto x unidad", value: `${formatBs(montos.porUnidad)} Bs` });
+    if (montos.total != null) {
+      items.push({ key: "total", label: "Monto total a pagar", value: `${formatBs(montos.total)} Bs` });
+    }
+  }
+  return items;
 }
 
 const styles = StyleSheet.create({

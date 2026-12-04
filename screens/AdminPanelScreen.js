@@ -1758,6 +1758,61 @@ export default function AdminPanelScreen({ navigation }) {
                 />
 
                 <TextInput
+                  label="Cantidad de animales (número)"
+                  style={styles.input}
+                  keyboardType="numeric"
+                  value={
+                    editingLot?.cantidadCabezas != null
+                      ? String(editingLot.cantidadCabezas)
+                      : ""
+                  }
+                  onChangeText={(text) => {
+                    const n = parseInt(String(text).replace(/[^\d]/g, ""), 10);
+                    setEditingLot((prev) => ({
+                      ...prev,
+                      cantidadCabezas: Number.isFinite(n) ? n : null,
+                    }));
+                  }}
+                  placeholder="Ej: 4"
+                />
+
+                <TextInput
+                  label="Peso promedio (kg)"
+                  style={styles.input}
+                  keyboardType="decimal-pad"
+                  value={
+                    editingLot?.pesoPromedioKg != null
+                      ? String(editingLot.pesoPromedioKg)
+                      : ""
+                  }
+                  onChangeText={(text) =>
+                    setEditingLot((prev) => ({
+                      ...prev,
+                      pesoPromedioKg: parseFloat(text.replace(",", ".")) || null,
+                    }))
+                  }
+                  placeholder="Ej: 626.25"
+                />
+
+                <TextInput
+                  label="Precio por kg (Bs)"
+                  style={styles.input}
+                  keyboardType="decimal-pad"
+                  value={
+                    editingLot?.precioPorKg != null
+                      ? String(editingLot.precioPorKg)
+                      : ""
+                  }
+                  onChangeText={(text) =>
+                    setEditingLot((prev) => ({
+                      ...prev,
+                      precioPorKg: parseFloat(text.replace(",", ".")) || null,
+                    }))
+                  }
+                  placeholder="Ej: 21.50"
+                />
+
+                <TextInput
                   label="Clase"
                   style={styles.input}
                   value={editingLot?.clase || ""}
