@@ -215,7 +215,7 @@ export default function LotesListScreen({ route, navigation }) {
                             ? `Peso: ${item.pesoPromedio || item.peso} kg`
                             : null,
                           item.prelance != null && item.prelance !== ""
-                            ? `Prelance: $${item.prelance}`
+                            ? `Prelance: ${item.prelance} Bs`
                             : null,
                         ]
                           .filter(Boolean)

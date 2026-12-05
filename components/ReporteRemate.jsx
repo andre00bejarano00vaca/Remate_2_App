@@ -21,7 +21,7 @@ const ReporteRemate = ({ data }) => {
         {data.prelances.map((p, i) => (
           <View key={i} style={styles.row}>
             <Text>{p.postor}</Text>
-            <Text>${p.monto.toLocaleString()}</Text>
+            <Text>{Number(p.monto).toLocaleString("es-BO")} Bs</Text>
           </View>
         ))}
       </View>
@@ -30,7 +30,7 @@ const ReporteRemate = ({ data }) => {
         <Text style={styles.sectionTitle}>🏆 Resultado Final</Text>
         <Text style={styles.ganador}>Ganador: {data.ganador}</Text>
         <Text style={styles.precioFinal}>
-          Precio Final: ${data.precioFinal.toLocaleString()}
+          Precio final: {Number(data.precioFinal).toLocaleString("es-BO")} Bs
         </Text>
       </View>
     </ScrollView>

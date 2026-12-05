@@ -232,10 +232,10 @@ export default function FiltersScreen({ navigation, route }) {
                 {/* Filtro por Precio */}
                 <Card style={styles.filterCard}>
                     <Card.Content>
-                        <Text style={styles.filterTitle}>💰 Precio (USD)</Text>
+                        <Text style={styles.filterTitle}>Precio (Bs)</Text>
                         <View style={styles.rangeContainer}>
                             <Text style={styles.rangeLabel}>
-                                ${precioRange[0]} - ${precioRange[1]}
+                                {precioRange[0]} Bs — {precioRange[1]} Bs
                             </Text>
                             <View style={styles.rangeInputs}>
                                 <TextInput

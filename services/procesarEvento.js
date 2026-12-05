@@ -22,7 +22,7 @@ function formatWinnersBody(winners, nombreRemate) {
       w.numeroLote != null ? `lote ${w.numeroLote}` : `lote #${w.loteId}`;
     const monto =
       w.montoFinal != null
-        ? ` Monto final: $${Number(w.montoFinal).toLocaleString()}.`
+        ? ` Monto final: ${Number(w.montoFinal).toLocaleString("es-BO")} Bs.`
         : "";
     return `Quedaste como ganador del ${lote} en el prelance ${prelance}.${monto} Ya no podés seguir pujando.`;
   }

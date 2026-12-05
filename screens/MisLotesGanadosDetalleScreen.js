@@ -22,10 +22,10 @@ const PAGE_SIZE = 20;
 
 function formatMonto(monto) {
   if (monto == null || Number.isNaN(Number(monto))) return "—";
-  return Number(monto).toLocaleString("es-BO", {
+  return `${Number(monto).toLocaleString("es-BO", {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
-  });
+  })} Bs`;
 }
 
 export default function MisLotesGanadosDetalleScreen({ route, navigation }) {

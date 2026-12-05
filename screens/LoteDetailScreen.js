@@ -50,7 +50,7 @@ export default function LoteDetailScreen({ route, navigation }) {
           </Text>
           <Text style={styles.detailText}>
             <Text style={styles.label}>Precio Base: </Text>
-            {lote?.precio ? `$${lote.precio}` : "No disponible"}
+            {lote?.precio != null ? `${lote.precio} Bs` : "No disponible"}
           </Text>
         </Card.Content>
       </Card>

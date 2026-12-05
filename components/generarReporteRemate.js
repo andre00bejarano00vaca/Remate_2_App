@@ -113,7 +113,7 @@ export const generarReporteRemate = async (remateNombre, pujas) => {
                     <td>${p.correo}</td>
                     <td>${p.celular}</td>
                     <td class="fecha">${p.fecha}</td>
-                    <td class="monto">$${p.monto.toLocaleString()}</td>
+                    <td class="monto">${Number(p.monto).toLocaleString("es-BO")} Bs</td>
                   </tr>
                 `
                     )

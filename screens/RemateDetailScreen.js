@@ -34,7 +34,7 @@ export default function RemateDetailScreen({ route, navigation }) {
             }
           >
             <Card style={{ marginVertical: 5 }}>
-              <Card.Title title={item.nombre} subtitle={`Raza: ${item.raza} | Precio: ${item.precio}`} />
+              <Card.Title title={item.nombre} subtitle={`Raza: ${item.raza} | Precio: ${item.precio} Bs`} />
             </Card>
           </TouchableOpacity>
         )}

@@ -1084,9 +1084,9 @@ export default function AdminPanelScreen({ navigation }) {
 
                     {/* Información de precios */}
                     <View style={{ marginVertical: 5 }}>
-                      <Text>Precio Inicial: ${l.precio}</Text>
-                      {/*<Text>Prelance: ${l.prelance}</Text>*/}
-                      <Text>Puja mínima: ${l.puja}</Text>
+                      <Text>Precio inicial: {l.precio} Bs</Text>
+                      {/*<Text>Prelance: {l.prelance} Bs</Text>*/}
+                      <Text>Puja mínima: {l.puja} Bs</Text>
                     </View>
 
                     {/* Estado */}
@@ -1232,7 +1232,7 @@ export default function AdminPanelScreen({ navigation }) {
                   </Text>
 
                   <Text style={styles.userEmail}>
-                    Oferta: ${b.monto?.toLocaleString()}
+                    Oferta: {b.monto != null ? `${Number(b.monto).toLocaleString("es-BO")} Bs` : "—"}
                   </Text>
                 </View>
 

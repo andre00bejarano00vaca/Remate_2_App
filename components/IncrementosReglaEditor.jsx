@@ -324,8 +324,8 @@ export default function IncrementosReglaEditor({
             const isLast = index === tramosUI.length - 1;
             const desdeLabel =
               index === 0
-                ? '$0'
-                : `$${Number(tramosUI[index - 1].hasta || 0).toLocaleString()}`;
+                ? '0 Bs'
+                : `${Number(tramosUI[index - 1].hasta || 0).toLocaleString('es-BO')} Bs`;
 
             return (
               <View key={`tramo-${index}`} style={styles.tramoCard}>
@@ -336,7 +336,7 @@ export default function IncrementosReglaEditor({
                   <Text style={styles.tramoRange}>
                     {isLast
                       ? `${desdeLabel} → ∞`
-                      : `${desdeLabel} → $${Number(tramo.hasta || 0).toLocaleString()}`}
+                      : `${desdeLabel} → ${Number(tramo.hasta || 0).toLocaleString('es-BO')} Bs`}
                   </Text>
                 </View>
 
@@ -386,13 +386,15 @@ export default function IncrementosReglaEditor({
       <View style={styles.previewBox}>
         <Text style={styles.previewTitle}>Vista previa</Text>
         <Text style={styles.previewSub}>
-          Ejemplo partiendo de $480
+          Ejemplo partiendo de 480 Bs
           {!useCustomRegla ? ' (regla por defecto)' : ''}
         </Text>
         {preview.map((row, i) => (
           <Text key={`prev-${i}`} style={styles.previewLine}>
-            ${row.from.toLocaleString()} → <Text style={styles.previewInc}>+{row.inc}</Text>
-            {' → '}${row.to.toLocaleString()}
+            {row.from.toLocaleString('es-BO')} Bs →{' '}
+            <Text style={styles.previewInc}>+{row.inc}</Text>
+            {' → '}
+            {row.to.toLocaleString('es-BO')} Bs
           </Text>
         ))}
       </View>

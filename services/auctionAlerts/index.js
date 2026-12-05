@@ -22,7 +22,7 @@ export async function notifyOutbid({
     title: "Te superaron en el prelance",
     body: `Alguien pujó sobre tu oferta del ${loteLabel}${prelanceSuffix(
       nombreRemate
-    )}. Monto actual: $${Number(montoActual || 0).toLocaleString()}`,
+    )}. Monto actual: ${Number(montoActual || 0).toLocaleString("es-BO")} Bs`,
     data: {
       type: "outbid",
       loteId: loteId ?? null,
@@ -43,7 +43,7 @@ export async function notifyWonLot({
   const loteLabel = numeroLote != null ? `lote ${numeroLote}` : "el lote";
   const montoTxt =
     monto != null && !Number.isNaN(Number(monto))
-      ? ` Monto final: $${Number(monto).toLocaleString()}.`
+      ? ` Monto final: ${Number(monto).toLocaleString("es-BO")} Bs.`
       : "";
   await notifyUser({
     title: "¡Ganaste el lote!",

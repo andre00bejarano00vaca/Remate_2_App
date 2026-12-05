@@ -6,7 +6,7 @@ import * as Sharing from "expo-sharing";
 export default function PDFGenerator({ data }) {
   const generarPDF = async () => {
     const prelancesHTML = data.prelances
-      .map(p => `<tr><td>${p.postor}</td><td style="text-align:right;">$${p.monto.toLocaleString()}</td></tr>`)
+      .map(p => `<tr><td>${p.postor}</td><td style="text-align:right;">${Number(p.monto).toLocaleString("es-BO")} Bs</td></tr>`)
       .join("");
 
     const html = `
@@ -30,7 +30,7 @@ export default function PDFGenerator({ data }) {
           <h2>🏆 Resultado Final</h2>
           <p><strong>Ganador:</strong> ${data.ganador}</p>
           <p style="font-size:18px; font-weight:bold; color:#00b894;">
-            Precio Final: $${data.precioFinal.toLocaleString()}
+            Precio final: ${Number(data.precioFinal).toLocaleString("es-BO")} Bs
           </p>
         </body>
       </html>

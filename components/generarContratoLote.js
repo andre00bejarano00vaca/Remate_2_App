@@ -161,7 +161,7 @@ export async function generarContratoLote(pujaGanadora) {
       <p class="dato"><span class="label">Fecha del remate:</span> ${escapeHtml(remateFecha)}</p>
       <p class="dato"><span class="label">Lote N°:</span> ${escapeHtml(numLote)} — ${escapeHtml(loteNombre)}</p>
       <p class="dato"><span class="label">Raza:</span> ${escapeHtml(raza)}</p>
-      <p class="dato"><span class="label">Monto de la compra:</span> Bs./$ ${escapeHtml(montoTxt)}</p>
+      <p class="dato"><span class="label">Monto de la compra:</span> ${escapeHtml(montoTxt)} Bs</p>
       <p class="dato"><span class="label">Fecha/hora de la puja ganadora:</span> ${escapeHtml(fechaPuja)}</p>
     </div>
 
