@@ -14,6 +14,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import AppHeader from "../components/AppHeader";
 import SideMenu from "../components/SideMenu";
+import EmptyState from "../components/EmptyState";
+import StatusBadge from "../components/StatusBadge";
 import { getRematesConLotesGanados } from "../services/bidService";
 import { resolveUserId } from "../utils/resolveUserId";
 import { apiBaseUrl } from "../config/env";
@@ -112,6 +114,9 @@ export default function MisLotesGanadosScreen({ navigation }) {
     return (
       <TouchableOpacity
         activeOpacity={0.85}
+        accessibilityRole="button"
+        accessibilityLabel={`${item?.nombre || "Remate"}, ${count} lotes ganados`}
+        accessibilityHint="Ver detalle de lotes adjudicados"
         onPress={() =>
           navigation.navigate("MisLotesGanadosDetalle", {
             remateId: item.remateId,
@@ -133,7 +138,9 @@ export default function MisLotesGanadosScreen({ navigation }) {
               {count === 1 ? "1 lote ganado" : `${count} lotes ganados`}
             </Text>
             {item?.estado ? (
-              <Text style={styles.estado}>Estado: {item.estado}</Text>
+              <View style={styles.estadoRow}>
+                <StatusBadge label={item.estado} />
+              </View>
             ) : null}
             <Text style={styles.cta}>Ver lotes →</Text>
           </Card.Content>
@@ -164,34 +171,45 @@ export default function MisLotesGanadosScreen({ navigation }) {
         <FlatList
           data={items}
           keyExtractor={(item, index) => String(item?.remateId ?? index)}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[
+            styles.list,
+            items.length === 0 && styles.listEmpty,
+          ]}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
               onRefresh={() => load({ pageToLoad: 0, append: false, soft: true })}
               colors={[CattleColors.primary]}
+              tintColor={CattleColors.primary}
             />
           }
           onEndReached={loadMore}
           onEndReachedThreshold={0.35}
           ListHeaderComponent={
-            error ? (
-              <Text style={styles.error}>{error}</Text>
-            ) : (
+            !error && items.length > 0 ? (
               <Text style={styles.hint}>
                 Primero elegí el remate; después ves los lotes que se te adjudicaron.
               </Text>
-            )
+            ) : null
           }
           ListEmptyComponent={
             !error ? (
-              <View style={styles.empty}>
-                <Text style={styles.emptyTitle}>Todavía no tenés lotes ganados</Text>
-                <Text style={styles.emptyText}>
-                  Cuando un lote o remate se finalice y quedes como mayor puja, el remate aparece acá.
-                </Text>
-              </View>
-            ) : null
+              <EmptyState
+                icon="trophy-outline"
+                title="Todavía no tenés lotes ganados"
+                message="Cuando un lote se adjudique a tu favor, el remate aparecerá acá."
+                actionLabel="Ver prelances"
+                onAction={() => navigation.navigate("RematesList")}
+              />
+            ) : (
+              <EmptyState
+                icon="alert-circle-outline"
+                title="No se pudo cargar"
+                message={error}
+                actionLabel="Reintentar"
+                onAction={() => load({ pageToLoad: 0, append: false })}
+              />
+            )
           }
           ListFooterComponent={
             loadingMore ? (
@@ -212,16 +230,29 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: CattleColors.neutral },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   list: { padding: 16, paddingBottom: 32 },
+  listEmpty: { flexGrow: 1, justifyContent: "center" },
   hint: {
-    color: "#666",
+    color: CattleColors.mediumGray,
     fontSize: 13,
     marginBottom: 12,
     lineHeight: 18,
   },
+  errorBanner: {
+    backgroundColor: "#FDECEC",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#F0C0BE",
+    padding: 12,
+    marginBottom: 12,
+  },
   error: {
     color: CattleColors.error,
-    marginBottom: 12,
     fontSize: 13,
+    fontWeight: "600",
+    lineHeight: 18,
+  },
+  estadoRow: {
+    marginTop: 8,
   },
   card: {
     marginBottom: 12,
@@ -249,29 +280,10 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   meta: { fontSize: 14, color: "#333", fontWeight: "600" },
-  estado: { fontSize: 12, color: "#777", marginTop: 2 },
   cta: {
-    marginTop: 8,
+    marginTop: 10,
     fontSize: 13,
     fontWeight: "700",
     color: CattleColors.primary,
-  },
-  empty: {
-    paddingVertical: 48,
-    paddingHorizontal: 12,
-    alignItems: "center",
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: CattleColors.primary,
-    marginBottom: 8,
-    textAlign: "center",
-  },
-  emptyText: {
-    fontSize: 13,
-    color: "#666",
-    textAlign: "center",
-    lineHeight: 18,
   },
 });

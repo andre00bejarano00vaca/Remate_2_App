@@ -17,6 +17,7 @@ export function parseContadorMessage(raw) {
             incrementoSiguiente: null,
             siguienteValor: null,
             fechaFin: null,
+            ...emptyModoMeta(),
         };
     }
 
@@ -52,6 +53,7 @@ export function parseContadorMessage(raw) {
             incrementoSiguiente,
             siguienteValor,
             fechaFin,
+            ...extractModoMeta(data),
         };
     } catch {
         return null;
@@ -62,6 +64,33 @@ function parseOptionalInt(value) {
     if (value == null || value === '') return null;
     const n = Number(value);
     return Number.isNaN(n) ? null : n;
+}
+
+function parseOptionalNumber(value) {
+    if (value == null || value === '') return null;
+    const n = Number(value);
+    return Number.isNaN(n) ? null : n;
+}
+
+function emptyModoMeta() {
+    return {
+        modoVenta: null,
+        unidad: null,
+        totalPagar: null,
+        precioUnitario: null,
+        factor: null,
+    };
+}
+
+function extractModoMeta(data) {
+    if (!data || typeof data !== 'object') return emptyModoMeta();
+    return {
+        modoVenta: data.modoVenta != null ? String(data.modoVenta) : null,
+        unidad: data.unidad != null ? String(data.unidad) : null,
+        totalPagar: parseOptionalNumber(data.totalPagar),
+        precioUnitario: parseOptionalNumber(data.precioUnitario),
+        factor: parseOptionalNumber(data.factor),
+    };
 }
 
 export function parseContadorResponse(data) {
@@ -78,6 +107,7 @@ export function parseContadorResponse(data) {
                   incrementoSiguiente: null,
                   siguienteValor: null,
                   fechaFin: null,
+                  ...emptyModoMeta(),
               };
     }
 
@@ -99,6 +129,7 @@ export function parseContadorResponse(data) {
                 data.fechaFin != null && String(data.fechaFin).trim() !== ''
                     ? String(data.fechaFin).trim()
                     : null,
+            ...extractModoMeta(data),
         };
     }
 
@@ -118,6 +149,7 @@ export default function usePujaWebSocket({
     setLeaderUserId,
     setIncrementoSiguiente,
     setFechaFin,
+    setContadorMeta,
 
     pendingUserBidRef,
     lastUserBidValueRef,
@@ -144,6 +176,16 @@ export default function usePujaWebSocket({
 
         const { valor, usuarioIdLider, hasLiderField, incrementoSiguiente, fechaFin } = estado;
         setCounter(valor);
+
+        if (typeof setContadorMeta === 'function') {
+            setContadorMeta({
+                modoVenta: estado.modoVenta ?? null,
+                unidad: estado.unidad ?? null,
+                totalPagar: estado.totalPagar ?? null,
+                precioUnitario: estado.precioUnitario ?? null,
+                factor: estado.factor ?? null,
+            });
+        }
 
         if (typeof setIncrementoSiguiente === 'function' && incrementoSiguiente != null) {
             setIncrementoSiguiente(incrementoSiguiente);

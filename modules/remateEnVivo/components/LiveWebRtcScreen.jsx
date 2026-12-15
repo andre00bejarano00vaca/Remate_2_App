@@ -116,8 +116,6 @@ export default function LiveWebRtcScreen({ whepUrl }) {
             }
           }}
           style={styles.video}
-          pipEnabled={false}
-          autoStartPip={false}
         />
       ) : (
         <ActivityIndicator size="large" color={CattleColors.primary} />

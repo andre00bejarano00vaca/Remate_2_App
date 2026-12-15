@@ -71,3 +71,23 @@ export const updateAuctionRegla = async (id, reglaIncremento) => {
 export const deleteAuction = async (id) => {
   await apiClient.delete(`/remates/${id}`);
 };
+
+/** Finalizado → preparación (deja de verse hasta publicar de nuevo). */
+export const reabrirAuction = async (id) => {
+  try {
+    const response = await apiClient.put(`/remates/${id}/reabrir`);
+    return response.data;
+  } catch (error) {
+    throw new Error(apiError(error, "No se pudo reabrir el remate"));
+  }
+};
+
+/** Preparación → publicado (ACTIVO): se ve en la app y se puede pujar. */
+export const publicarAuction = async (id) => {
+  try {
+    const response = await apiClient.put(`/remates/${id}/publicar`);
+    return response.data;
+  } catch (error) {
+    throw new Error(apiError(error, "No se pudo publicar el remate"));
+  }
+};

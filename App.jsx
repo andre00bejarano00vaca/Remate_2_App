@@ -18,6 +18,7 @@ import AdminPanelScreen from "./screens/AdminPanelScreen";
 import RemateEnVivoScreen from "./modules/remateEnVivo/screens/RemateEnVivoScreen";
 import MisLotesGanadosScreen from "./screens/MisLotesGanadosScreen";
 import MisLotesGanadosDetalleScreen from "./screens/MisLotesGanadosDetalleScreen";
+import BitacoraAdjudicacionScreen from "./screens/BitacoraAdjudicacionScreen";
 import useOutbidWatcher from "./hook/useOutbidWatcher";
 import usePushNotifications from "./hook/usePushNotifications";
 import { navigationRef } from "./services/navigationRef";
@@ -100,6 +101,10 @@ export default function App() {
             />
             <Stack.Screen name="PendingApproval" component={PendingApprovalScreen} />
             <Stack.Screen name="AdminPanel" component={AdminPanelScreen} />
+            <Stack.Screen
+              name="BitacoraAdjudicacion"
+              component={BitacoraAdjudicacionScreen}
+            />
           </Stack.Navigator>
         </NavigationContainer>
       </PaperProvider>

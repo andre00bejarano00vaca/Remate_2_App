@@ -21,6 +21,8 @@ import { isFechaInicioAlcanzada } from "../utils/businessDateTime";
 
 import AppHeader from "../components/AppHeader";
 import SideMenu from "../components/SideMenu";
+import EmptyState from "../components/EmptyState";
+import StatusBadge from "../components/StatusBadge";
 import { isModoEnVivo } from "../modules/remateEnVivo/services/remateEnVivoApi";
 
 const PAGE_SIZE = 20;
@@ -210,9 +212,14 @@ export default function RematesListScreen({ navigation }) {
 
       return (
         <TouchableOpacity
-          activeOpacity={0.9}
+          activeOpacity={0.88}
           accessibilityRole="button"
-          accessibilityLabel={item?.nombre || "Prelance"}
+          accessibilityLabel={
+            isModoEnVivo(item)
+              ? `${item?.nombre || "Prelance"}, en vivo`
+              : item?.nombre || "Prelance"
+          }
+          accessibilityHint="Abrir lotes del prelance"
           onPress={async () => {
             await AsyncStorage.setItem("remate", `${item.id}`);
             if (isModoEnVivo(item)) {
@@ -240,8 +247,8 @@ export default function RematesListScreen({ navigation }) {
                   }}
                 />
                 {isModoEnVivo(item) ? (
-                  <View style={styles.vivoBadge}>
-                    <Text style={styles.vivoBadgeText}>EN VIVO</Text>
+                  <View style={styles.vivoBadgeWrap}>
+                    <StatusBadge label="EN VIVO" tone="live" liveDot />
                   </View>
                 ) : null}
               </View>
@@ -249,6 +256,9 @@ export default function RematesListScreen({ navigation }) {
                 <View style={styles.cardFooter}>
                   <Text style={styles.cardTitle} numberOfLines={2}>
                     {item.nombre}
+                  </Text>
+                  <Text style={styles.cardHint}>
+                    {isModoEnVivo(item) ? "Entrar a la sala en vivo" : "Ver lotes"}
                   </Text>
                 </View>
               )}
@@ -299,7 +309,10 @@ export default function RematesListScreen({ navigation }) {
         extraData={inicioTick}
         renderItem={renderItem}
         keyExtractor={(item) => String(item.id)}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[
+          styles.list,
+          rematesParaListado(remates).length === 0 && styles.listEmpty,
+        ]}
         showsVerticalScrollIndicator={false}
         initialNumToRender={5}
         maxToRenderPerBatch={4}
@@ -318,18 +331,18 @@ export default function RematesListScreen({ navigation }) {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
+            tintColor={CattleColors.primary}
+            colors={[CattleColors.primary]}
           />
         }
         ListEmptyComponent={() => (
-          <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>
-              Sin prelances
-            </Text>
-
-            <Text style={styles.emptyText}>
-              Aún no hay prelances disponibles.
-            </Text>
-          </View>
+          <EmptyState
+            icon="gavel"
+            title="Sin prelances por ahora"
+            message="Cuando haya un prelance activo aparecerá aquí. Podés deslizar hacia abajo para actualizar."
+            actionLabel="Actualizar"
+            onAction={onRefresh}
+          />
         )}
       />
 
@@ -358,6 +371,11 @@ const styles = StyleSheet.create({
   list: {
     padding: 14,
     paddingBottom: 30,
+  },
+
+  listEmpty: {
+    flexGrow: 1,
+    justifyContent: "center",
   },
 
   card: {
@@ -389,50 +407,29 @@ const styles = StyleSheet.create({
 
   cardFooter: {
     paddingHorizontal: 14,
-    paddingTop: 8,
-    paddingBottom: 12,
+    paddingTop: 10,
+    paddingBottom: 14,
     backgroundColor: CattleColors.white,
   },
 
   cardTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "700",
     color: CattleColors.primary,
   },
 
-  vivoBadge: {
+  cardHint: {
+    marginTop: 4,
+    fontSize: 12,
+    fontWeight: "500",
+    color: CattleColors.mediumGray,
+  },
+
+  vivoBadgeWrap: {
     position: "absolute",
     top: 12,
     left: 12,
-    backgroundColor: "#C62828",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 4,
     zIndex: 2,
-  },
-
-  vivoBadgeText: {
-    color: "#fff",
-    fontSize: 11,
-    fontWeight: "700",
-  },
-
-  empty: {
-    marginTop: 60,
-    alignItems: "center",
-  },
-
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: CattleColors.primary,
-  },
-
-  emptyText: {
-    marginTop: 8,
-    fontSize: 14,
-    color: CattleColors.mediumGray,
-    textAlign: "center",
   },
 });
 

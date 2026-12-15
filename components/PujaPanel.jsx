@@ -12,6 +12,9 @@ export default function PujaPanel({
   showStatus,
   finalizado = false,
   onPujar,
+  unidad = "Bs",
+  totalPagar = null,
+  precioUnitario = null,
 }) {
   const cardScale = useRef(new Animated.Value(1)).current;
   const amountScale = useRef(new Animated.Value(1)).current;
@@ -188,7 +191,9 @@ export default function PujaPanel({
           </View>
         </View>
 
-        <Text style={styles.amountLabel}>MONTO ACTUAL</Text>
+        <Text style={styles.amountLabel}>
+          MONTO ACTUAL{unidad ? ` (${unidad})` : ""}
+        </Text>
         <Animated.Text
           style={[
             styles.amount,
@@ -197,19 +202,29 @@ export default function PujaPanel({
             { transform: [{ scale: amountScale }] },
           ]}
         >
-          ${Number(counter || 0).toLocaleString()}
+          {Number(counter || 0).toLocaleString("es-BO")}{" "}
+          <Text style={styles.amountUnit}>{unidad || "Bs"}</Text>
         </Animated.Text>
+
+        {totalPagar != null && unidad && unidad !== "Bs" ? (
+          <Text style={styles.totalHint}>
+            Total {Number(totalPagar).toLocaleString("es-BO")} Bs
+            {precioUnitario != null
+              ? ` · ${Number(precioUnitario).toLocaleString("es-BO")} Bs/animal`
+              : ""}
+          </Text>
+        ) : null}
 
         <View style={styles.nextRow}>
           <View>
             <Text style={styles.nextLabel}>SIGUIENTE PUJA</Text>
             <Text style={styles.nextAmount}>
-              ${Number(siguientePuja || 0).toLocaleString()}
+              {Number(siguientePuja || 0).toLocaleString("es-BO")} {unidad || "Bs"}
             </Text>
           </View>
           <View style={styles.incrementPill}>
             <Text style={styles.incrementText}>
-              +${Number(incremento || 0).toLocaleString()}
+              +{Number(incremento || 0).toLocaleString("es-BO")}
             </Text>
           </View>
         </View>
@@ -233,10 +248,10 @@ export default function PujaPanel({
               : isBidding
               ? "ENVIANDO PUJA..."
               : losing
-                ? `RECUPERAR LOTE  $${Number(siguientePuja || 0).toLocaleString()}`
+                ? `RECUPERAR  ${Number(siguientePuja || 0).toLocaleString("es-BO")} ${unidad || "Bs"}`
                 : winning
-                  ? `SEGUIR PUJANDO  $${Number(siguientePuja || 0).toLocaleString()}`
-                  : `PUJAR  $${Number(siguientePuja || 0).toLocaleString()}`}
+                  ? `SEGUIR PUJANDO  ${Number(siguientePuja || 0).toLocaleString("es-BO")} ${unidad || "Bs"}`
+                  : `PUJAR  ${Number(siguientePuja || 0).toLocaleString("es-BO")} ${unidad || "Bs"}`}
           </Button>
         </Animated.View>
       </View>
@@ -385,6 +400,17 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: CattleColors.primary,
     letterSpacing: -0.8,
+  },
+  amountUnit: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: CattleColors.mediumGray,
+  },
+  totalHint: {
+    marginTop: 6,
+    fontSize: 14,
+    fontWeight: "600",
+    color: CattleColors.accent,
   },
   amountWin: {
     color: "#8A6B12",

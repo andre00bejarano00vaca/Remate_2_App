@@ -328,6 +328,7 @@ import IncrementosReglaEditor, {
   uiToRegla,
 } from './IncrementosReglaEditor';
 import SearchableCheckList from './SearchableCheckList';
+import { CattleColors } from '../styles/colors';
 
 import {
   DatePickerModal,
@@ -785,20 +786,16 @@ export default function AuctionModal({
           />
 
           {/* =======================
-              ESTADO
+              ESTADO (solo lectura — se cambia con Reabrir / Publicar / Finalizar)
           ======================= */}
-
-          <TextInput
-            label="Estado"
-            value={auction?.estado || ''}
-            onChangeText={(t) =>
-              setAuction((p) => ({
-                ...p,
-                estado: t,
-              }))
-            }
-            style={styles.input}
-          />
+          <Text style={styles.sectionLabel}>Estado del remate</Text>
+          <Text style={styles.estadoReadonly}>
+            {String(auction?.estado || '—').trim() || '—'}
+          </Text>
+          <Text style={styles.estadoHint}>
+            No se cambia al Guardar. Si está FINALIZADO, cerrá este modal y usá
+            «Reabrir remate» en la tarjeta. Luego «Publicar» para que se pueda pujar.
+          </Text>
 
           <Text style={styles.sectionLabel}>Modo de operación</Text>
           <RadioButton.Group
@@ -1041,6 +1038,19 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginTop: 12,
     marginBottom: 6,
+  },
+
+  estadoReadonly: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: CattleColors.primary,
+    marginBottom: 4,
+  },
+  estadoHint: {
+    fontSize: 12,
+    color: '#666',
+    lineHeight: 17,
+    marginBottom: 8,
   },
 
   selectItem: {

@@ -53,6 +53,13 @@ export default function RemateEnVivoScreen({ route, navigation }) {
   const [statusMessage, setStatusMessage] = useState("");
   const [leaderUserId, setLeaderUserId] = useState(null);
   const [incrementoServidor, setIncrementoServidor] = useState(null);
+  const [contadorMeta, setContadorMeta] = useState({
+    modoVenta: null,
+    unidad: null,
+    totalPagar: null,
+    precioUnitario: null,
+    factor: null,
+  });
   const [isBidding, setIsBidding] = useState(false);
   const [myBidMonto, setMyBidMonto] = useState(null);
   const [userId, setUserId] = useState(null);
@@ -192,6 +199,7 @@ export default function RemateEnVivoScreen({ route, navigation }) {
     setLeaderUserId,
     setIncrementoSiguiente: setIncrementoServidor,
     setFechaFin: () => {},
+    setContadorMeta,
     pendingUserBidRef,
     lastUserBidValueRef,
     userIdRef,
@@ -276,6 +284,14 @@ export default function RemateEnVivoScreen({ route, navigation }) {
         if (data.incrementoSiguiente != null) {
           incrementoSrv = Number(data.incrementoSiguiente);
         }
+        setContadorMeta({
+          modoVenta: data.modoVenta ?? null,
+          unidad: data.unidad ?? null,
+          totalPagar: data.totalPagar != null ? Number(data.totalPagar) : null,
+          precioUnitario:
+            data.precioUnitario != null ? Number(data.precioUnitario) : null,
+          factor: data.factor != null ? Number(data.factor) : null,
+        });
       } catch {
         finalMonto = Number(incBody);
       }
@@ -350,7 +366,11 @@ export default function RemateEnVivoScreen({ route, navigation }) {
                     .join(" · ")}
                 </Text>
               ) : null}
-              <LoteExtraInfo lote={loteActual} mode="lines" />
+              <LoteExtraInfo
+                lote={loteActual}
+                mode="lines"
+                valorPuja={displayCounter > 0 ? displayCounter : null}
+              />
               {(loteFinalizadoLocal || isLoteFinalizado(loteActual)) && (
                 <Text style={styles.closed}>Lote finalizado</Text>
               )}
@@ -372,6 +392,9 @@ export default function RemateEnVivoScreen({ route, navigation }) {
             showStatus={showStatus}
             finalizado={!puedePujar}
             onPujar={incrementCounter}
+            unidad={contadorMeta?.unidad || "Bs"}
+            totalPagar={contadorMeta?.totalPagar}
+            precioUnitario={contadorMeta?.precioUnitario}
           />
         )}
 

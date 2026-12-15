@@ -8,7 +8,7 @@ import {
   ScrollView,
   Alert,
 } from "react-native";
-import { TextInput, Button, Title, Text, Card, SegmentedButtons } from "react-native-paper";
+import { TextInput, Button, Title, Text, Card, SegmentedButtons, Icon } from "react-native-paper";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CattleColors, CattleShadows } from "../styles/colors";
 import { apiBaseUrl } from "../config/env";
@@ -213,6 +213,11 @@ export default function LoginScreen({ navigation }) {
     mode === "signin" ? handleSignIn() : handleSignUp();
   };
 
+  const clearErrorOnChange = (setter) => (value) => {
+    if (error) setError("");
+    setter(value);
+  };
+
   const isFormValid =
     mode === "signin"
       ? email && password && validateLoginIdentifier(email) && validatePassword(password)
@@ -255,10 +260,13 @@ export default function LoginScreen({ navigation }) {
 
             <SegmentedButtons
               value={mode}
-              onValueChange={setMode}
+              onValueChange={(next) => {
+                setMode(next);
+                setError("");
+              }}
               buttons={[
-                { value: 'signin', label: 'Iniciar Sesión', icon: 'login' },
-                { value: 'signup', label: 'Registrarse', icon: 'account-plus' },
+                { value: "signin", label: "Iniciar Sesión", icon: "login" },
+                { value: "signup", label: "Registrarse", icon: "account-plus" },
               ]}
               style={styles.segmentedButtons}
             />
@@ -268,7 +276,7 @@ export default function LoginScreen({ navigation }) {
                 <TextInput
                   label="Nombre completo"
                   value={nombre}
-                  onChangeText={setNombre}
+                  onChangeText={clearErrorOnChange(setNombre)}
                   mode="outlined"
                   style={styles.input}
                   autoCapitalize="words"
@@ -277,7 +285,7 @@ export default function LoginScreen({ navigation }) {
                 <TextInput
                   label="Celular"
                   value={celular}
-                  onChangeText={setCelular}
+                  onChangeText={clearErrorOnChange(setCelular)}
                   mode="outlined"
                   style={styles.input}
                   keyboardType="phone-pad"
@@ -286,7 +294,7 @@ export default function LoginScreen({ navigation }) {
                 <TextInput
                   label="CI"
                   value={ci}
-                  onChangeText={setCi}
+                  onChangeText={clearErrorOnChange(setCi)}
                   mode="outlined"
                   style={styles.input}
                   keyboardType="numeric"
@@ -298,7 +306,7 @@ export default function LoginScreen({ navigation }) {
             <TextInput
               label={mode === "signin" ? "Email o teléfono" : "Email"}
               value={email}
-              onChangeText={setEmail}
+              onChangeText={clearErrorOnChange(setEmail)}
               mode="outlined"
               style={styles.input}
               autoCapitalize="none"
@@ -315,7 +323,7 @@ export default function LoginScreen({ navigation }) {
             <TextInput
               label="Contraseña"
               value={password}
-              onChangeText={setPassword}
+              onChangeText={clearErrorOnChange(setPassword)}
               mode="outlined"
               style={styles.input}
               secureTextEntry={!showPassword}
@@ -325,6 +333,9 @@ export default function LoginScreen({ navigation }) {
                   icon={showPassword ? "eye-off" : "eye"}
                   color={CattleColors.accent}
                   onPress={() => setShowPassword(!showPassword)}
+                  accessibilityLabel={
+                    showPassword ? "Ocultar contraseña" : "Mostrar contraseña"
+                  }
                 />
               }
             />
@@ -335,22 +346,33 @@ export default function LoginScreen({ navigation }) {
               </Text>
             )}
 
-            {error && <Text style={styles.errorText}>{error}</Text>}
+            {error ? (
+              <View style={styles.errorBanner} accessibilityRole="alert">
+                <Icon source="alert-circle" size={18} color={CattleColors.error} />
+                <Text style={styles.errorText}>{error}</Text>
+              </View>
+            ) : null}
 
             <Button
               mode="contained"
               onPress={handleSubmit}
               style={styles.loginButton}
+              contentStyle={styles.loginButtonContent}
               disabled={!isFormValid || loading}
               buttonColor={CattleColors.primary}
               textColor={CattleColors.white}
               loading={loading}
+              accessibilityLabel={
+                mode === "signin" ? "Iniciar sesión" : "Crear cuenta"
+              }
             >
-              {mode === "signin" ? "INICIAR SESIÓN" : "REGISTRARME"}
+              {mode === "signin" ? "Iniciar sesión" : "Crear cuenta"}
             </Button>
 
             <Text style={styles.helpText}>
-              {mode === "signin" ? "¿Sin cuenta? Usa 'Registrarse'" : "¿Ya tienes cuenta? Usa 'Iniciar Sesión'"}
+              {mode === "signin"
+                ? "¿Sin cuenta? Cambiá a Registrarse arriba"
+                : "¿Ya tenés cuenta? Cambiá a Iniciar sesión"}
             </Text>
           </Card.Content>
         </Card>
@@ -410,27 +432,45 @@ const styles = StyleSheet.create({
     color: CattleColors.secondary,
   },
   segmentedButtons: { marginBottom: 20 },
-  input: { marginBottom: 20, backgroundColor: CattleColors.lightGray },
-  loginButton: { marginTop: 10, paddingVertical: 12, borderRadius: 8, ...CattleShadows.button },
+  input: { marginBottom: 16, backgroundColor: CattleColors.lightGray },
+  loginButton: {
+    marginTop: 8,
+    borderRadius: 12,
+    ...CattleShadows.button,
+  },
+  loginButtonContent: {
+    minHeight: 52,
+  },
   helperText: {
     fontSize: 12,
     color: CattleColors.mediumGray,
-    marginTop: -12,
+    marginTop: -8,
     marginBottom: 12,
     marginLeft: 4,
   },
+  errorBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#FDECEC",
+    borderWidth: 1,
+    borderColor: "#F0C0BE",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 12,
+  },
   errorText: {
+    flex: 1,
     color: CattleColors.error,
-    textAlign: "center",
-    marginBottom: 8,
     fontSize: 14,
-    fontWeight: "500",
+    fontWeight: "600",
+    lineHeight: 20,
   },
   helpText: {
-    fontSize: 12,
+    fontSize: 13,
     textAlign: "center",
-    marginTop: 15,
+    marginTop: 16,
     color: CattleColors.mediumGray,
-    fontStyle: "italic",
   },
 });

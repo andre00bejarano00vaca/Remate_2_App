@@ -1,21 +1,33 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
-import { calcularMontosLote, formatBs, getFilledLoteExtraFields } from "../utils/loteExtraFields";
+import {
+  calcularMontosDesdePuja,
+  calcularMontosLote,
+  formatBs,
+  getFilledLoteExtraFields,
+  resolveCantidadCabezas,
+} from "../utils/loteExtraFields";
+import { normalizeModoVenta, pesoTotalDeLote } from "../utils/modoVenta";
 import { CattleColors } from "../styles/colors";
 
 /**
- * Muestra solo los campos opcionales del lote que tienen valor.
- * mode: "rows" (detalle) | "inline" (cards compactas) | "lines" (una línea por campo)
+ * Campos opcionales del lote.
+ * mode: "rows" | "inline" | "lines"
+ * valorPuja: si viene, calcula promedio/total desde la puja en vivo (no el catálogo).
  */
 export default function LoteExtraInfo({
   lote,
   mode = "lines",
+  valorPuja = null,
   labelStyle,
   valueStyle,
   lineStyle,
   style,
 }) {
-  const fields = [...getFilledLoteExtraFields(lote), ...getMontosLote(lote)];
+  const fields = [
+    ...getFilledLoteExtraFields(lote),
+    ...getMontosLote(lote, valorPuja),
+  ];
   if (fields.length === 0) return null;
 
   if (mode === "inline") {
@@ -56,22 +68,76 @@ export default function LoteExtraInfo({
   );
 }
 
-/** Peso, precio por kg y montos, solo cuando el lote los tiene cargados. */
-function getMontosLote(lote) {
+function pushIfPositive(items, key, label, value, suffix = " Bs") {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return;
+  const formatted = formatBs(n);
+  if (!formatted) return;
+  items.push({ key, label, value: `${formatted}${suffix}` });
+}
+
+/** Peso / precios / montos. Con valorPuja usa la puja en vivo. */
+function getMontosLote(lote, valorPuja) {
   const items = [];
-  if (lote?.pesoPromedioKg != null) {
-    items.push({ key: "peso", label: "Peso promedio", value: `${formatBs(lote.pesoPromedioKg)} kg` });
+  if (!lote) return items;
+  const modo = normalizeModoVenta(lote.modoVenta);
+  const live = valorPuja != null && Number.isFinite(Number(valorPuja));
+  const montos = live
+    ? calcularMontosDesdePuja(lote, valorPuja)
+    : calcularMontosLote(lote);
+
+  const cabezas = resolveCantidadCabezas(lote);
+  if (cabezas != null && lote.cantidadAnimales == null) {
+    items.push({ key: "cabezas", label: "Animales", value: String(cabezas) });
   }
-  if (lote?.precioPorKg != null) {
-    items.push({ key: "precioKg", label: "Precio por kg", value: `${formatBs(lote.precioPorKg)} Bs` });
-  }
-  const montos = calcularMontosLote(lote);
-  if (montos) {
-    items.push({ key: "porUnidad", label: "Monto x unidad", value: `${formatBs(montos.porUnidad)} Bs` });
-    if (montos.total != null) {
-      items.push({ key: "total", label: "Monto total a pagar", value: `${formatBs(montos.total)} Bs` });
+
+  const pesoT = pesoTotalDeLote(lote);
+  const pesoProm = Number(lote.pesoPromedioKg);
+
+  if (modo === "AL_PESO" || (Number.isFinite(pesoProm) && pesoProm > 0)) {
+    if (Number.isFinite(pesoProm) && pesoProm > 0) {
+      items.push({
+        key: "peso",
+        label: "Peso unitario promedio",
+        value: `${formatBs(pesoProm)} kg`,
+      });
+    }
+    if (pesoT != null && pesoT > 0) {
+      items.push({
+        key: "pesoTotal",
+        label: "Peso total",
+        value: `${formatBs(pesoT)} kg`,
+      });
     }
   }
+
+  if (live && modo === "AL_PESO") {
+    pushIfPositive(items, "precioKg", "Precio por kg (puja)", Number(valorPuja));
+  } else if (!live && modo === "AL_PESO") {
+    const precioKg = lote.precioPorKg ?? lote.precio;
+    pushIfPositive(items, "precioKg", "Precio por kg", precioKg);
+  } else if (!live && lote.precioPorKg != null && Number(lote.precioPorKg) > 0) {
+    pushIfPositive(items, "precioKg", "Precio por kg", lote.precioPorKg);
+  }
+
+  if (montos) {
+    const labelUnidad =
+      modo === "POR_BULTO"
+        ? live
+          ? "Precio unitario (puja)"
+          : "Precio unitario"
+        : live
+          ? "Precio promedio / animal"
+          : "Precio promedio / animal";
+    pushIfPositive(items, "porUnidad", labelUnidad, montos.porUnidad);
+    pushIfPositive(
+      items,
+      "total",
+      live ? "Precio total (puja)" : "Precio total",
+      montos.total
+    );
+  }
+
   return items;
 }
 

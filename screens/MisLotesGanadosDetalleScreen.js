@@ -19,6 +19,7 @@ import { getAuctionById } from "../services/auctionService";
 import { resolveUserId } from "../utils/resolveUserId";
 import { CattleColors, CattleShadows } from "../styles/colors";
 import { loadPanelAccess, SESSION_KEYS } from "../utils/loadPanelAccess";
+import { etiquetaUnidad, normalizeModoVenta, totalDesdeContador } from "../utils/modoVenta";
 
 const PAGE_SIZE = 20;
 
@@ -131,9 +132,14 @@ export default function MisLotesGanadosDetalleScreen({ route, navigation }) {
   const renderItem = ({ item }) => {
     const lote = item?.lote || {};
     const num = lote.numLote ?? lote.id ?? "—";
-    const adjudicado =
+    const modo = normalizeModoVenta(lote.modoVenta);
+    const valorContador =
       item?.monto != null && Number.isFinite(Number(item.monto))
         ? Number(item.monto)
+        : null;
+    const adjudicado =
+      valorContador != null
+        ? totalDesdeContador(valorContador, lote) ?? valorContador
         : null;
     const comisionMonto =
       adjudicado != null && comisionPct != null
@@ -149,11 +155,25 @@ export default function MisLotesGanadosDetalleScreen({ route, navigation }) {
             Lote N° {num}
             {lote.nombre ? ` — ${lote.nombre}` : ""}
           </Text>
+          <Text style={styles.meta}>
+            Modo:{" "}
+            {modo === "AL_PESO"
+              ? "Al peso"
+              : modo === "POR_BULTO"
+                ? "Por bulto"
+                : "Normal"}
+          </Text>
           {lote.raza ? <Text style={styles.meta}>Raza: {lote.raza}</Text> : null}
           {lote.cabana?.nombre ? (
             <Text style={styles.meta}>Cabaña: {lote.cabana.nombre}</Text>
           ) : null}
           <LoteExtraInfo lote={lote} mode="lines" />
+          {valorContador != null && modo !== "NORMAL" ? (
+            <Text style={styles.meta}>
+              Puja: {formatMonto(valorContador).replace(" Bs", "")}{" "}
+              {etiquetaUnidad(modo)}
+            </Text>
+          ) : null}
           <Text style={styles.monto}>Monto adjudicado: {formatMonto(adjudicado)}</Text>
           <Text style={styles.meta}>
             Comisión

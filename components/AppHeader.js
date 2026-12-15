@@ -14,6 +14,7 @@ export default function AppHeader({ title, onMenu, onLogout }) {
           iconColor={CattleColors.white}
           onPress={onMenu}
           style={styles.iconButton}
+          accessibilityLabel="Abrir menú"
         />
         <View style={styles.center}>
           <Image
@@ -33,6 +34,7 @@ export default function AppHeader({ title, onMenu, onLogout }) {
           iconColor={CattleColors.white}
           onPress={onLogout}
           style={styles.iconButton}
+          accessibilityLabel="Cerrar sesión"
         />
       </View>
     </SafeAreaView>
@@ -71,5 +73,7 @@ const styles = StyleSheet.create({
   },
   iconButton: {
     margin: 0,
+    width: 44,
+    height: 44,
   },
 });

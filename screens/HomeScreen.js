@@ -7,7 +7,6 @@ import { cattleLots } from "../data/cattleLots";
 import LoteInfoScreen from "../components/LoteInfoScreen";
 import LiveImageScreen from "../components/LiveImageScreen";
 import LoteExtraInfo from "../components/LoteExtraInfo";
-import { getFilledLoteExtraFields } from "../utils/loteExtraFields";
 import PujaPanel from "../components/PujaPanel";
 import EventSource from 'react-native-event-source';
 import useEventosWS from "../services/useEventosWS";
@@ -115,6 +114,13 @@ export default function HomeScreen({ navigation, route }) {
     const [userId, setUserId] = useState(null);
     /** Preferido: viene del backend (contador/WS). Fallback local si aún no llegó. */
     const [incrementoServidor, setIncrementoServidor] = useState(null);
+    const [contadorMeta, setContadorMeta] = useState({
+        modoVenta: loteParam?.modoVenta || null,
+        unidad: null,
+        totalPagar: null,
+        precioUnitario: null,
+        factor: null,
+    });
     const displayCounter = Number(counter) || 0;
     const { siguientePuja: siguientePujaLocal, incremento: incrementoLocal } = usePuja(
         displayCounter,
@@ -223,6 +229,7 @@ usePujaWebSocket({
     setShowStatus,
     setLeaderUserId,
     setIncrementoSiguiente: setIncrementoServidor,
+    setContadorMeta,
     setFechaFin: setRemateFechaFin,
 
     pendingUserBidRef,
@@ -635,6 +642,17 @@ usePujaWebSocket({
                 if (data.fechaFin) {
                     fechaFinSrv = String(data.fechaFin);
                 }
+                setContadorMeta({
+                    modoVenta: data.modoVenta ?? null,
+                    unidad: data.unidad ?? null,
+                    totalPagar:
+                        data.totalPagar != null ? Number(data.totalPagar) : null,
+                    precioUnitario:
+                        data.precioUnitario != null
+                            ? Number(data.precioUnitario)
+                            : null,
+                    factor: data.factor != null ? Number(data.factor) : null,
+                });
             } catch {
                 finalMonto = Number.NaN;
             }
@@ -793,10 +811,14 @@ usePujaWebSocket({
                         </>
                     ) : null}
 
-                    {getFilledLoteExtraFields(loteParam).length > 0 ? (
+                    {loteParam ? (
                         <>
                             <View style={styles.loteInfoDivider} />
-                            <LoteExtraInfo lote={loteParam} mode="rows" />
+                            <LoteExtraInfo
+                                lote={loteParam}
+                                mode="rows"
+                                valorPuja={displayCounter > 0 ? displayCounter : null}
+                            />
                         </>
                     ) : null}
                 </View>
@@ -810,6 +832,9 @@ usePujaWebSocket({
                     showStatus={showStatus}
                     finalizado={remateFinalizado}
                     onPujar={incrementCounter}
+                    unidad={contadorMeta?.unidad || "Bs"}
+                    totalPagar={contadorMeta?.totalPagar}
+                    precioUnitario={contadorMeta?.precioUnitario}
                 />
 
 

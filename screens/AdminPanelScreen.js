@@ -29,7 +29,17 @@ import AuctionModal from "../components/AuctionModal";
 import SearchableRadioList from "../components/SearchableRadioList";
 
 import { getUsersPaginado, createteUser, getCabaneros, getJefesCorrales, getRoles, updateUser, deleteUser } from "../services/userService";
-import { getAuctions, getAuctionsPaginado, getAuctionById, createAuction, updateAuction, updateAuctionRegla, deleteAuction } from "../services/auctionService";
+import {
+  getAuctions,
+  getAuctionsPaginado,
+  getAuctionById,
+  createAuction,
+  updateAuction,
+  updateAuctionRegla,
+  deleteAuction,
+  reabrirAuction,
+  publicarAuction,
+} from "../services/auctionService";
 import { getLots, getLotsPaginado, createLot, updateLot, deleteLot } from "../services/lotService";
 import { getBidsPaginado, createBid, updateBid, deleteBid } from "../services/bidService";
 
@@ -57,6 +67,8 @@ import {
   normalizeRolName,
   rolePriority,
 } from "../utils/roles";
+import { MODOS_VENTA, normalizeModoVenta } from "../utils/modoVenta";
+import { alertDialog, confirmDialog } from "../utils/dialog";
 
 const TAB_SCROLL_EXTRA_BOTTOM = 32;
 
@@ -64,6 +76,13 @@ const isRemateFinalizado = (estado) =>
   String(estado ?? "")
     .trim()
     .toLowerCase() === "finalizado";
+
+const isRemateEnPreparacion = (estado) =>
+  String(estado ?? "")
+    .trim()
+    .normalize("NFD")
+    .replace(/\p{M}+/gu, "")
+    .toLowerCase() === "preparacion";
 
 /**
  * Cabañas que participan en un remate: la principal (`cabana`) más las de `cabanas`.
@@ -870,19 +889,21 @@ export default function AdminPanelScreen({ navigation }) {
       }>
       {renderSearchRow("Buscar usuarios...", userSearchQuery, setUserSearchQuery, true)}
       {users
-        // Filtrar por username y rol
-        .filter(u =>
-          u.username.toLowerCase().includes(userSearchQuery.toLowerCase()) ||
-          (u.rol?.name || '').toLowerCase().includes(userSearchQuery.toLowerCase())
+        .filter((u) => {
+          const q = userSearchQuery.toLowerCase();
+          const username = String(u?.username || "").toLowerCase();
+          const rol = String(u?.rol?.name || "").toLowerCase();
+          return !q || username.includes(q) || rol.includes(q);
+        })
+        .filter((u) => u.visible !== false)
+        .filter(
+          (u) =>
+            (u.rol?.id || u.rolId) !== 4 &&
+            normalizeRolName(u.rol?.name) !== "SUPER_USUARIO"
         )
-        // Mostrar solo los visibles y ocultar SUPER_USUARIO
-        .filter(u => u.visible !== false)
-        .filter(u => (u.rol?.id || u.rolId) !== 4 && (u.rol?.name || '').toUpperCase() !== "SUPER_USUARIO")
         .map(user => {
-          const userRolId = user.rol?.id || user.rolId;
-          const currentPriority = ROLE_PRIORITY[currentRolId] || 0;
-          const targetPriority = ROLE_PRIORITY[userRolId] || 0;
-          const canEditRoles = currentPriority > targetPriority;
+          const targetPriority = rolePriority(user.rol || user.rolId);
+          const canManage = currentPriority > targetPriority;
           return (
             <Card key={user.id} style={getCardStyle(styles.card, "usuario", user.id)}>
               <Card.Content>
@@ -917,31 +938,36 @@ export default function AdminPanelScreen({ navigation }) {
                   </View>
 
                   <View style={styles.actionButtons}>
-                    {!user.aprobado && (
+                    {canManage && !user.aprobado && (
                       <>
                         <IconButton
                           icon="check"
                           iconColor={CattleColors.success}
+                          accessibilityLabel="Aprobar usuario"
                           onPress={() => handleUserAction(user.id, 'approve', user)}
                         />
                         <IconButton
                           icon="close"
                           iconColor={CattleColors.error}
+                          accessibilityLabel="Rechazar usuario"
                           onPress={() => handleUserAction(user.id, 'reject', user)}
                         />
                       </>
                     )}
-                    <IconButton
-                      icon="pencil"
-                      iconColor={CattleColors.info}
-                      onPress={() => {
-                        setEditingUser({
-                          ...user,
-                          rol: user.rol?.id || user.rolId,
-                        });
-                        setShowUserModal(true);
-                      }}
-                    />
+                    {canManage && (
+                      <IconButton
+                        icon="pencil"
+                        iconColor={CattleColors.info}
+                        accessibilityLabel="Editar usuario"
+                        onPress={() => {
+                          setEditingUser({
+                            ...user,
+                            rol: user.rol?.id || user.rolId,
+                          });
+                          setShowUserModal(true);
+                        }}
+                      />
+                    )}
                   </View>
                 </View>
               </Card.Content>
@@ -966,15 +992,20 @@ export default function AdminPanelScreen({ navigation }) {
         .map(a => {
           const [fecha, hora] = (a.fecha || '').split('T');
           const [fechaFin, horaFin] = (a.fechaFin || '').split('T');
+          const enVivo = isModoEnVivo(a);
+          const finalizado = isRemateFinalizado(a.estado);
+          const enPreparacion = isRemateEnPreparacion(a.estado);
+          const cabanasLabel =
+            (a.cabanas?.length ? a.cabanas : a.cabana ? [a.cabana] : [])
+              .map((c) => c.nombre)
+              .join(", ") || "—";
 
           return (
             <Card key={a.id} style={getCardStyle(stylesCardRemate.card, "remate", a.id)}>
               <Card.Content>
-
-                {/* Header con texto + iconos */}
+                {/* —— Cabecera —— */}
                 <View style={stylesCardRemate.headerRow}>
                   <Text style={stylesCardRemate.title}>{a.nombre}</Text>
-
                   <View style={stylesCardRemate.headerActions}>
                     <IconButton
                       icon="pencil"
@@ -1001,60 +1032,202 @@ export default function AdminPanelScreen({ navigation }) {
                   </View>
                 </View>
 
-                {/* Info debajo */}
-                <Text style={stylesCardRemate.subtitle}>Fecha de Inicio: {fecha}</Text>
-                <Text style={stylesCardRemate.subtitle}>Hora de Inicio: {hora}</Text>
-                <Text style={stylesCardRemate.subtitle}>Fecha de Finalización : {fechaFin}</Text>
-                <Text style={stylesCardRemate.subtitle}>Hora de Finalización: {horaFin}</Text>
-                <Text style={stylesCardRemate.subtitle}>
-                  {(a.cabanas?.length || 0) > 1 ? "Cabañas" : "Cabaña"}:{" "}
-                  {(a.cabanas?.length ? a.cabanas : a.cabana ? [a.cabana] : [])
-                    .map((c) => c.nombre)
-                    .join(", ") || "—"}
-                </Text>
-                <Text style={stylesCardRemate.subtitle}>
-                  Estado: {a.estado?.trim() || "Sin estado"}
-                </Text>
-                <Text style={stylesCardRemate.subtitle}>
-                  Modo: {isModoEnVivo(a) ? "Remate en vivo" : "Prelance"}
-                </Text>
+                {/* Un solo chip de estado principal: Finalizado manda sobre el modo */}
+                <View style={stylesCardRemate.chipRow}>
+                  {finalizado ? (
+                    <Chip
+                      compact
+                      icon="check-circle"
+                      style={stylesCardRemate.chipFinalizado}
+                      textStyle={stylesCardRemate.chipFinalizadoText}
+                    >
+                      Finalizado
+                    </Chip>
+                  ) : (
+                    <Chip
+                      compact
+                      icon={enVivo ? "broadcast" : "format-list-bulleted"}
+                      style={enVivo ? stylesCardRemate.chipVivo : stylesCardRemate.chipPrelance}
+                    >
+                      {enVivo ? "En vivo · activo" : "Prelance · activo"}
+                    </Chip>
+                  )}
+                  {!finalizado && a.estado?.trim() ? (
+                    <Chip compact style={stylesCardRemate.chipEstado}>
+                      {a.estado.trim()}
+                    </Chip>
+                  ) : null}
+                </View>
 
-                {isModoEnVivo(a) && (
-                  <RemateEnVivoAdminCard
-                    remate={a}
-                    onUpdated={() => loadAuctions(auctionPage)}
-                  />
-                )}
+                {/* —— 1. Datos —— */}
+                <View style={stylesCardRemate.sectionBox}>
+                  <Text style={stylesCardRemate.sectionLabel}>1 · Datos del remate</Text>
+                  <Text style={stylesCardRemate.subtitle}>
+                    Inicio: {fecha || "—"} {hora ? `· ${hora}` : ""}
+                  </Text>
+                  <Text style={stylesCardRemate.subtitle}>
+                    Fin: {fechaFin || "—"} {horaFin ? `· ${horaFin}` : ""}
+                  </Text>
+                  <Text style={stylesCardRemate.subtitle}>
+                    Cabaña(s): {cabanasLabel}
+                  </Text>
+                  <Text style={stylesCardRemate.subtitle}>
+                    Tipo: {enVivo ? "Remate en vivo" : "Prelance"}
+                  </Text>
+                </View>
 
-                {isRemateFinalizado(a.estado) ? (
-                  <Chip
-                    icon="check-circle"
-                    style={stylesCardRemate.finalizadoChip}
-                    textStyle={stylesCardRemate.finalizadoChipText}
-                  >
-                    Prelance finalizado
-                  </Chip>
+                {/* —— Si finalizado: solo resumen, sin operar —— */}
+                {finalizado ? (
+                  <View style={stylesCardRemate.sectionBox}>
+                    <Text style={stylesCardRemate.sectionLabel}>2 · Reabrir</Text>
+                    <Text style={stylesCardRemate.help}>
+                      Está finalizado. Guardar el modo (En vivo / Prelance) no lo
+                      reabre. Tenés que reabrirlo y después publicarlo.
+                    </Text>
+                    <Button
+                      mode="contained"
+                      icon="restore"
+                      style={stylesCardRemate.modeBtn}
+                      onPress={async () => {
+                        const ok = await confirmDialog(
+                          "Reabrir remate",
+                          `¿Reabrir «${a.nombre}» a preparación? Después hay que Publicarlo para que se vea en la app.`
+                        );
+                        if (!ok) return;
+                        try {
+                          await reabrirAuction(a.id);
+                          alertDialog(
+                            "Reabierto",
+                            "Ahora está en preparación. Tocá Publicar para activarlo."
+                          );
+                          await loadAuctions(auctionPage);
+                        } catch (e) {
+                          alertDialog(
+                            "Error",
+                            e?.message || "No se pudo reabrir"
+                          );
+                        }
+                      }}
+                    >
+                      Reabrir remate
+                    </Button>
+                  </View>
                 ) : (
-                  <Button
-                    mode="contained"
-                    icon="stop-circle"
-                    buttonColor="#C62828"
-                    textColor="white"
-                    style={stylesCardRemate.finishButton}
-                    contentStyle={stylesCardRemate.finishButtonContent}
-                    labelStyle={stylesCardRemate.finishButtonLabel}
-                    onPress={() => handleFinalizarRemate(a)}
-                  >
-                    Finalizar prelance
-                  </Button>
+                  <>
+                    {/* —— 2. Modo —— */}
+                    <View style={stylesCardRemate.sectionBox}>
+                      <Text style={stylesCardRemate.sectionLabel}>2 · Cómo se opera</Text>
+                      {enVivo ? (
+                        <Text style={stylesCardRemate.help}>
+                          Remate en vivo: acá abajo activás el lote que está en pista.
+                        </Text>
+                      ) : (
+                        <>
+                          <Text style={stylesCardRemate.help}>
+                            Ahora es Prelance (lista). Para activar lotes en pantalla,
+                            pasalo a Remate en vivo.
+                          </Text>
+                          <Button
+                            mode="contained"
+                            icon="broadcast"
+                            style={stylesCardRemate.modeBtn}
+                            onPress={async () => {
+                              const ok = await confirmDialog(
+                                "Pasar a remate en vivo",
+                                `¿Cambiar «${a.nombre}» a modo En vivo? Después vas a poder Activar lotes en pista.`
+                              );
+                              if (!ok) return;
+                              await handleAuctionAction(a.id, "update", {
+                                ...a,
+                                modoOperacion: "EN_VIVO",
+                              });
+                            }}
+                          >
+                            Cambiar a remate en vivo
+                          </Button>
+                        </>
+                      )}
+                    </View>
+
+                    {/* —— 3. Pista (solo en vivo y no finalizado) —— */}
+                    {enVivo && (
+                      <View style={stylesCardRemate.sectionBoxHighlight}>
+                        <Text style={stylesCardRemate.sectionLabel}>
+                          3 · Operar pista
+                        </Text>
+                        <RemateEnVivoAdminCard
+                          remate={a}
+                          onUpdated={() => loadAuctions(auctionPage)}
+                        />
+                      </View>
+                    )}
+
+                    {/* —— Publicar (si está en preparación) —— */}
+                    {enPreparacion && (
+                      <View style={stylesCardRemate.sectionBox}>
+                        <Text style={stylesCardRemate.sectionLabel}>
+                          {enVivo ? "4" : "3"} · Publicar
+                        </Text>
+                        <Text style={stylesCardRemate.help}>
+                          Está en preparación: no se ve en la app hasta publicarlo.
+                        </Text>
+                        <Button
+                          mode="contained"
+                          icon="earth"
+                          style={stylesCardRemate.modeBtn}
+                          onPress={async () => {
+                            const ok = await confirmDialog(
+                              "Publicar remate",
+                              `¿Publicar «${a.nombre}»? Se verá en la app y se podrá pujar.`
+                            );
+                            if (!ok) return;
+                            try {
+                              await publicarAuction(a.id);
+                              alertDialog("Publicado", "Ya está activo.");
+                              await loadAuctions(auctionPage);
+                            } catch (e) {
+                              alertDialog(
+                                "Error",
+                                e?.message || "No se pudo publicar"
+                              );
+                            }
+                          }}
+                        >
+                          Publicar remate
+                        </Button>
+                      </View>
+                    )}
+
+                    {/* —— Cierre —— */}
+                    <View style={stylesCardRemate.sectionBox}>
+                      <Text style={stylesCardRemate.sectionLabel}>
+                        {enPreparacion
+                          ? enVivo
+                            ? "5"
+                            : "4"
+                          : enVivo
+                            ? "4"
+                            : "3"}{" "}
+                        · Cierre
+                      </Text>
+                      <Button
+                        mode="contained"
+                        icon="stop-circle"
+                        buttonColor="#C62828"
+                        textColor="white"
+                        style={stylesCardRemate.finishButton}
+                        contentStyle={stylesCardRemate.finishButtonContent}
+                        labelStyle={stylesCardRemate.finishButtonLabel}
+                        onPress={() => handleFinalizarRemate(a)}
+                      >
+                        Finalizar remate
+                      </Button>
+                    </View>
+                  </>
                 )}
-
-
               </Card.Content>
             </Card>
-
-
-          )
+          );
         })}
       {renderPagination(auctionPage, auctionTotalPages, auctionTotalElements, loadAuctions, "prelances")}
     </ScrollView>
@@ -1350,6 +1523,16 @@ export default function AdminPanelScreen({ navigation }) {
           {!isJefe && renderTabButton('cabanas', 'Cabañas', 'home')}
           {!isJefe && renderTabButton('pujas', 'Pujas', 'gavel')}
           {!isJefe && renderTabButton('reportes', 'Reportes', 'chart-line')}
+          {!isJefe && (
+            <Button
+              mode="outlined"
+              icon="clipboard-text-clock"
+              onPress={() => navigation.navigate("BitacoraAdjudicacion")}
+              style={styles.tabButton}
+            >
+              Bitácora
+            </Button>
+          )}
 
         </ScrollView>
 
@@ -1744,16 +1927,62 @@ export default function AdminPanelScreen({ navigation }) {
                   }
                 />
 
+                <Text style={styles.modalSectionLabel}>Modo de venta / puja</Text>
+                <RadioButton.Group
+                  onValueChange={(value) =>
+                    setEditingLot((prev) => ({
+                      ...(prev || {}),
+                      modoVenta: normalizeModoVenta(value),
+                    }))
+                  }
+                  value={normalizeModoVenta(editingLot?.modoVenta)}
+                >
+                  {MODOS_VENTA.map((m) => (
+                    <List.Item
+                      key={m.value}
+                      title={m.label}
+                      description={m.hint}
+                      onPress={() =>
+                        setEditingLot((prev) => ({
+                          ...(prev || {}),
+                          modoVenta: m.value,
+                        }))
+                      }
+                      left={() => (
+                        <RadioButton
+                          value={m.value}
+                          status={
+                            normalizeModoVenta(editingLot?.modoVenta) === m.value
+                              ? "checked"
+                              : "unchecked"
+                          }
+                        />
+                      )}
+                    />
+                  ))}
+                </RadioButton.Group>
+
                 <TextInput
-                  label="Precio"
+                  label={
+                    normalizeModoVenta(editingLot?.modoVenta) === "AL_PESO"
+                      ? "Precio inicial (Bs/kg)"
+                      : normalizeModoVenta(editingLot?.modoVenta) === "POR_BULTO"
+                        ? "Precio unitario (Bs/animal)"
+                        : "Precio inicial (Bs)"
+                  }
                   style={styles.input}
                   keyboardType="numeric"
                   value={editingLot?.precio?.toString() || ""}
                   onChangeText={(text) =>
-                    setEditingLot((prev) => ({
-                      ...prev,
-                      precio: parseFloat(text) || 0,
-                    }))
+                    setEditingLot((prev) => {
+                      const n = parseFloat(String(text).replace(",", ".")) || 0;
+                      const modo = normalizeModoVenta(prev?.modoVenta);
+                      return {
+                        ...prev,
+                        precio: n,
+                        ...(modo === "AL_PESO" ? { precioPorKg: n } : {}),
+                      };
+                    })
                   }
                 />
 
@@ -1829,41 +2058,101 @@ export default function AdminPanelScreen({ navigation }) {
                   placeholder="Ej: 4"
                 />
 
-                <TextInput
-                  label="Peso promedio (kg)"
-                  style={styles.input}
-                  keyboardType="decimal-pad"
-                  value={
-                    editingLot?.pesoPromedioKg != null
-                      ? String(editingLot.pesoPromedioKg)
-                      : ""
-                  }
-                  onChangeText={(text) =>
-                    setEditingLot((prev) => ({
-                      ...prev,
-                      pesoPromedioKg: parseFloat(text.replace(",", ".")) || null,
-                    }))
-                  }
-                  placeholder="Ej: 626.25"
-                />
+                {normalizeModoVenta(editingLot?.modoVenta) === "AL_PESO" && (
+                  <>
+                    <TextInput
+                      label="Peso total del lote (kg)"
+                      style={styles.input}
+                      keyboardType="decimal-pad"
+                      value={
+                        editingLot?.pesoTotalKg != null
+                          ? String(editingLot.pesoTotalKg)
+                          : ""
+                      }
+                      onChangeText={(text) =>
+                        setEditingLot((prev) => {
+                          const pesoTotalKg =
+                            parseFloat(String(text).replace(",", ".")) || null;
+                          const cant = Number(prev?.cantidadCabezas);
+                          const pesoPromedioKg =
+                            pesoTotalKg != null &&
+                            Number.isFinite(cant) &&
+                            cant > 0
+                              ? Number((pesoTotalKg / cant).toFixed(4))
+                              : prev?.pesoPromedioKg ?? null;
+                          return { ...prev, pesoTotalKg, pesoPromedioKg };
+                        })
+                      }
+                      placeholder="Ej: 2505"
+                    />
+                    <TextInput
+                      label="Peso unitario promedio (kg)"
+                      style={styles.input}
+                      keyboardType="decimal-pad"
+                      value={
+                        editingLot?.pesoPromedioKg != null
+                          ? String(editingLot.pesoPromedioKg)
+                          : ""
+                      }
+                      onChangeText={(text) =>
+                        setEditingLot((prev) => {
+                          const pesoPromedioKg =
+                            parseFloat(String(text).replace(",", ".")) || null;
+                          const cant = Number(prev?.cantidadCabezas);
+                          const pesoTotalKg =
+                            pesoPromedioKg != null &&
+                            Number.isFinite(cant) &&
+                            cant > 0
+                              ? Number((pesoPromedioKg * cant).toFixed(4))
+                              : prev?.pesoTotalKg ?? null;
+                          return { ...prev, pesoPromedioKg, pesoTotalKg };
+                        })
+                      }
+                      placeholder="Ej: 626.25"
+                    />
+                  </>
+                )}
 
-                <TextInput
-                  label="Precio por kg (Bs)"
-                  style={styles.input}
-                  keyboardType="decimal-pad"
-                  value={
-                    editingLot?.precioPorKg != null
-                      ? String(editingLot.precioPorKg)
-                      : ""
-                  }
-                  onChangeText={(text) =>
-                    setEditingLot((prev) => ({
-                      ...prev,
-                      precioPorKg: parseFloat(text.replace(",", ".")) || null,
-                    }))
-                  }
-                  placeholder="Ej: 21.50"
-                />
+                {normalizeModoVenta(editingLot?.modoVenta) === "NORMAL" && (
+                  <>
+                    <TextInput
+                      label="Peso promedio (kg)"
+                      style={styles.input}
+                      keyboardType="decimal-pad"
+                      value={
+                        editingLot?.pesoPromedioKg != null
+                          ? String(editingLot.pesoPromedioKg)
+                          : ""
+                      }
+                      onChangeText={(text) =>
+                        setEditingLot((prev) => ({
+                          ...prev,
+                          pesoPromedioKg:
+                            parseFloat(text.replace(",", ".")) || null,
+                        }))
+                      }
+                      placeholder="Ej: 626.25"
+                    />
+                    <TextInput
+                      label="Precio por kg (Bs)"
+                      style={styles.input}
+                      keyboardType="decimal-pad"
+                      value={
+                        editingLot?.precioPorKg != null
+                          ? String(editingLot.precioPorKg)
+                          : ""
+                      }
+                      onChangeText={(text) =>
+                        setEditingLot((prev) => ({
+                          ...prev,
+                          precioPorKg:
+                            parseFloat(text.replace(",", ".")) || null,
+                        }))
+                      }
+                      placeholder="Ej: 21.50"
+                    />
+                  </>
+                )}
 
                 <TextInput
                   label="Clase"
@@ -2334,14 +2623,71 @@ const stylesCardRemate = StyleSheet.create({
     flex: 1,
   },
 
+  chipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginBottom: 10,
+  },
+  chipVivo: {
+    backgroundColor: "#C8E6C9",
+  },
+  chipPrelance: {
+    backgroundColor: "#E3F2FD",
+  },
+  chipFinalizado: {
+    backgroundColor: "#FFCDD2",
+  },
+  chipFinalizadoText: {
+    color: "#B71C1C",
+    fontWeight: "700",
+  },
+  chipEstado: {
+    backgroundColor: CattleColors.lightGray,
+  },
+
+  sectionBox: {
+    marginBottom: 10,
+    padding: 12,
+    borderRadius: 10,
+    backgroundColor: "#F7F7F7",
+    borderWidth: 1,
+    borderColor: "#E8E8E8",
+  },
+  sectionBoxHighlight: {
+    marginBottom: 10,
+    padding: 10,
+    borderRadius: 10,
+    backgroundColor: "#F1F8F4",
+    borderWidth: 1,
+    borderColor: "#A5D6A7",
+  },
+  sectionLabel: {
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 0.3,
+    color: CattleColors.primary,
+    marginBottom: 6,
+    textTransform: "uppercase",
+  },
+  help: {
+    fontSize: 13,
+    color: "#555",
+    lineHeight: 18,
+    marginBottom: 8,
+  },
+  modeBtn: {
+    marginTop: 2,
+  },
+
   subtitle: {
-    fontSize: 14,
+    fontSize: 13,
     color: "#666",
-    marginBottom: 4,
+    marginBottom: 3,
   },
 
   finishButton: {
-    marginTop: 12,
+    marginTop: 4,
     borderRadius: 10,
     overflow: "visible",
   },
@@ -2360,7 +2706,6 @@ const stylesCardRemate = StyleSheet.create({
   },
 
   finalizadoChip: {
-    marginTop: 12,
     alignSelf: "flex-start",
     backgroundColor: CattleColors.lightGray,
   },

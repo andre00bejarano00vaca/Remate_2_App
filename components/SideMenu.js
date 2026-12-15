@@ -1,9 +1,10 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Modal, View, StyleSheet, TouchableOpacity, Image } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { IconButton, Text, Divider } from "react-native-paper";
+import { IconButton, Icon, Text, Divider } from "react-native-paper";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CattleColors, CattleShadows } from "../styles/colors";
+import { isStaffRolId } from "../utils/roles";
 
 export default function SideMenu({
   visible,
@@ -12,6 +13,21 @@ export default function SideMenu({
   isAdmin,
   remate,
 }) {
+  const [isStaff, setIsStaff] = useState(false);
+
+  useEffect(() => {
+    if (!visible) return;
+    let cancelled = false;
+    (async () => {
+      const rol = await AsyncStorage.getItem("rol");
+      const rolId = rol != null && rol !== "" ? Number(rol) : null;
+      if (!cancelled) setIsStaff(isStaffRolId(rolId));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [visible]);
+
   const navigateTo = (name, params) => {
     onClose?.();
     navigation.navigate(name, params);
@@ -53,16 +69,27 @@ export default function SideMenu({
             </View>
             <Divider style={styles.divider} />
 
-            <TouchableOpacity style={styles.item} onPress={() => navigateTo("RematesList")}>
-              <IconButton icon="home" size={20} iconColor={CattleColors.primary} />
+            <TouchableOpacity
+              style={styles.item}
+              onPress={() => navigateTo("RematesList")}
+              accessibilityRole="button"
+              accessibilityLabel="Prelances"
+            >
+              <View style={styles.itemIcon}>
+                <Icon source="home" size={22} color={CattleColors.primary} />
+              </View>
               <Text style={styles.itemText}>Prelances</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               style={styles.item}
               onPress={() => navigateTo("MisLotesGanados")}
+              accessibilityRole="button"
+              accessibilityLabel="Mis lotes ganados"
             >
-              <IconButton icon="trophy" size={20} iconColor={CattleColors.primary} />
+              <View style={styles.itemIcon}>
+                <Icon source="trophy" size={22} color={CattleColors.primary} />
+              </View>
               <Text style={styles.itemText}>Mis lotes ganados</Text>
             </TouchableOpacity>
 
@@ -70,23 +97,69 @@ export default function SideMenu({
               <TouchableOpacity
                 style={styles.item}
                 onPress={() => navigateTo("LotesList", { remate })}
+                accessibilityRole="button"
+                accessibilityLabel="Lotes"
               >
-                <IconButton icon="format-list-bulleted" size={20} iconColor={CattleColors.primary} />
+                <View style={styles.itemIcon}>
+                  <Icon
+                    source="format-list-bulleted"
+                    size={22}
+                    color={CattleColors.primary}
+                  />
+                </View>
                 <Text style={styles.itemText}>Lotes</Text>
               </TouchableOpacity>
             )}
 
             {isAdmin && (
-              <TouchableOpacity style={styles.item} onPress={() => navigateTo("AdminPanel")}>
-                <IconButton icon="shield-account" size={20} iconColor={CattleColors.primary} />
+              <TouchableOpacity
+                style={styles.item}
+                onPress={() => navigateTo("AdminPanel")}
+                accessibilityRole="button"
+                accessibilityLabel="Panel de administración"
+              >
+                <View style={styles.itemIcon}>
+                  <Icon
+                    source="shield-account"
+                    size={22}
+                    color={CattleColors.primary}
+                  />
+                </View>
                 <Text style={styles.itemText}>Panel</Text>
               </TouchableOpacity>
             )}
 
+            {isStaff && (
+              <TouchableOpacity
+                style={styles.item}
+                onPress={() => navigateTo("BitacoraAdjudicacion")}
+                accessibilityRole="button"
+                accessibilityLabel="Bitácora de adjudicación"
+              >
+                <View style={styles.itemIcon}>
+                  <Icon
+                    source="clipboard-text-clock"
+                    size={22}
+                    color={CattleColors.primary}
+                  />
+                </View>
+                <Text style={styles.itemText}>Bitácora</Text>
+              </TouchableOpacity>
+            )}
+
             <View style={styles.footer}>
-              <TouchableOpacity style={styles.item} onPress={logout}>
-                <IconButton icon="logout" size={20} iconColor={CattleColors.error} />
-                <Text style={[styles.itemText, { color: CattleColors.error }]}>Cerrar sesión</Text>
+              <TouchableOpacity
+                style={styles.item}
+                onPress={logout}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar sesión"
+              >
+                <View style={styles.itemIcon}>
+                  <Icon source="logout" size={22} color={CattleColors.error} />
+                </View>
+                <Text style={[styles.itemText, { color: CattleColors.error }]}>
+                  Cerrar sesión
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -138,17 +211,28 @@ const styles = StyleSheet.create({
   item: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 10,
+    minHeight: 48,
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+    borderRadius: 10,
+    gap: 2,
+  },
+  itemIcon: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
   },
   itemText: {
     fontSize: 15,
     color: CattleColors.black,
     fontWeight: "500",
+    flexShrink: 1,
   },
   footer: {
     marginTop: 12,
     borderTopWidth: 1,
     borderTopColor: CattleColors.mediumLightGray,
-    paddingTop: 6,
+    paddingTop: 8,
   },
 });

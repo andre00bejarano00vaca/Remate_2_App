@@ -15,6 +15,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import AppHeader from "../components/AppHeader";
 import SideMenu from "../components/SideMenu";
 import LoteExtraInfo from "../components/LoteExtraInfo";
+import EmptyState from "../components/EmptyState";
+import StatusBadge from "../components/StatusBadge";
 import useEventosWS from "../services/useEventosWS";
 import { procesarEvento } from "../services/procesarEvento";
 export default function LotesListScreen({ route, navigation }) {
@@ -158,16 +160,30 @@ export default function LotesListScreen({ route, navigation }) {
         <FlatList
           data={filtered}
           keyExtractor={(item) => String(item.id)}
+          contentContainerStyle={
+            filtered.length === 0 ? styles.listEmpty : undefined
+          }
           ListEmptyComponent={() =>
             loading ? null : (
-              <View style={styles.empty}>
-                <Text style={styles.emptyTitle}>Sin lotes</Text>
-                <Text style={styles.emptyText}>No hay lotes para este prelance.</Text>
-              </View>
+              <EmptyState
+                icon={query ? "magnify" : "view-list-outline"}
+                title={query ? "Sin resultados" : "Sin lotes todavía"}
+                message={
+                  query
+                    ? `No encontramos lotes que coincidan con “${query}”. Probá otro término.`
+                    : "Cuando se publiquen lotes para este prelance aparecerán aquí."
+                }
+                actionLabel={query ? "Limpiar búsqueda" : undefined}
+                onAction={query ? () => setQuery("") : undefined}
+              />
             )
           }
           renderItem={({ item }) => (
             <TouchableOpacity
+              activeOpacity={0.88}
+              accessibilityRole="button"
+              accessibilityLabel={`Lote ${item.numLote || ""}, ${item.nombre || item.name || ""}`}
+              accessibilityHint="Abrir detalle y pujar"
               onPress={async () => {
                 const remateForLote = {
                   ...(item.remate || {}),
@@ -221,7 +237,7 @@ export default function LotesListScreen({ route, navigation }) {
                     ) : null}
                     <LoteExtraInfo lote={item} mode="inline" />
                   </View>
-                  <Text style={styles.cardChip}>{item.estado || "Disponible"}</Text>
+                  <StatusBadge label={item.estado || "Disponible"} />
                 </Card.Content>
               </Card>
             </TouchableOpacity>
@@ -337,25 +353,9 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: CattleColors.mediumGray,
   },
-  cardChip: {
-    fontSize: 11,
-    color: CattleColors.accent,
-    fontWeight: "700",
-    letterSpacing: 0.6,
-  },
-  empty: {
-    paddingTop: 40,
-    alignItems: "center",
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: CattleColors.primary,
-  },
-  emptyText: {
-    marginTop: 6,
-    fontSize: 12,
-    color: CattleColors.mediumGray,
+  listEmpty: {
+    flexGrow: 1,
+    justifyContent: "center",
   },
 });
 
