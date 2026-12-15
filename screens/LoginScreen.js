@@ -91,6 +91,11 @@ export default function LoginScreen({ navigation }) {
       await AsyncStorage.setItem("authToken", data.token);
       await AsyncStorage.setItem("usuario", data.username);
       await AsyncStorage.setItem("rol", String(data.rolId));
+      if (data.rol) {
+        await AsyncStorage.setItem("rolName", String(data.rol));
+      } else {
+        await AsyncStorage.removeItem("rolName");
+      }
       await AsyncStorage.setItem("isLoggedIn", "true");
       if (data.userId) {
         await AsyncStorage.setItem("userId", String(data.userId));

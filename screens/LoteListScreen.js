@@ -80,12 +80,9 @@ export default function LotesListScreen({ route, navigation }) {
   useEffect(() => {
     const loadRole = async () => {
       try {
-        const stored = await AsyncStorage.getItem("rol");
-        if (!stored) return setIsAdmin(false);
-        const rolId = parseInt(stored, 10);
-        if (Number.isNaN(rolId)) return setIsAdmin(false);
-        // ADMIN (2), COLABORADOR (3), SUPER_USUARIO (4)
-        setIsAdmin(rolId === 2 || rolId === 3 || rolId === 4);
+        const { loadPanelAccess } = await import("../utils/loadPanelAccess");
+        const { canAccess } = await loadPanelAccess();
+        setIsAdmin(canAccess);
       } catch {
         setIsAdmin(false);
       }

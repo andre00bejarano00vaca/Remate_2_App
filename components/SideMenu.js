@@ -19,7 +19,14 @@ export default function SideMenu({
 
   const logout = async () => {
     try {
-      await AsyncStorage.multiRemove(["usuario", "isLoggedIn", "rol", "authToken", "userId"]);
+      await AsyncStorage.multiRemove([
+        "usuario",
+        "isLoggedIn",
+        "rol",
+        "rolName",
+        "authToken",
+        "userId",
+      ]);
     } finally {
       onClose?.();
       navigation.reset({
@@ -72,7 +79,7 @@ export default function SideMenu({
             {isAdmin && (
               <TouchableOpacity style={styles.item} onPress={() => navigateTo("AdminPanel")}>
                 <IconButton icon="shield-account" size={20} iconColor={CattleColors.primary} />
-                <Text style={styles.itemText}>Panel Admin</Text>
+                <Text style={styles.itemText}>Panel</Text>
               </TouchableOpacity>
             )}
 

@@ -49,8 +49,9 @@ export default function MisLotesGanadosScreen({ navigation }) {
     else setLoading(true);
     setError(null);
     try {
-      const rol = await AsyncStorage.getItem("rol");
-      setIsAdmin(String(rol) === "1" || String(rol).toLowerCase() === "admin");
+      const { loadPanelAccess } = await import("../utils/loadPanelAccess");
+      const { canAccess } = await loadPanelAccess();
+      setIsAdmin(canAccess);
 
       const userId = await resolveUserId();
       if (!userId) {
@@ -94,7 +95,14 @@ export default function MisLotesGanadosScreen({ navigation }) {
   }, [loading, loadingMore, page, totalPages, load]);
 
   const logout = async () => {
-    await AsyncStorage.multiRemove(["usuario", "isLoggedIn", "rol", "authToken", "userId"]);
+    await AsyncStorage.multiRemove([
+      "usuario",
+      "isLoggedIn",
+      "rol",
+      "rolName",
+      "authToken",
+      "userId",
+    ]);
     navigation.reset({ index: 0, routes: [{ name: "Login" }] });
   };
 

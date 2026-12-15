@@ -113,9 +113,9 @@ export default function RemateEnVivoScreen({ route, navigation }) {
   useEffect(() => {
     (async () => {
       try {
-        const stored = await AsyncStorage.getItem("rol");
-        const rolId = parseInt(stored, 10);
-        setIsAdmin(rolId === 2 || rolId === 3 || rolId === 4);
+        const { loadPanelAccess } = await import("../../../utils/loadPanelAccess");
+        const { canAccess } = await loadPanelAccess();
+        setIsAdmin(canAccess);
         const uid = await AsyncStorage.getItem("userId");
         if (uid) {
           setUserId(Number(uid));
@@ -310,7 +310,14 @@ export default function RemateEnVivoScreen({ route, navigation }) {
   };
 
   const logout = async () => {
-    await AsyncStorage.multiRemove(["usuario", "isLoggedIn", "rol", "authToken", "userId"]);
+    await AsyncStorage.multiRemove([
+      "usuario",
+      "isLoggedIn",
+      "rol",
+      "rolName",
+      "authToken",
+      "userId",
+    ]);
     navigation.reset({ index: 0, routes: [{ name: "Login" }] });
   };
 

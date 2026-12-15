@@ -12,6 +12,18 @@ export const getCabaneros = async () => {
   return response.data;
 };
 
+/** Usuarios con rol JEFE_DE_CORRALES (asignables a un remate). */
+export const getJefesCorrales = async () => {
+  const response = await apiClient.get("/usuarios/jefes-corrales");
+  return response.data;
+};
+
+/** Catálogo de roles (incluye JEFE_DE_CORRALES si está sembrado). */
+export const getRoles = async () => {
+  const response = await apiClient.get("/roles");
+  return response.data;
+};
+
 export const getUsersPaginado = async ({ page = 0, size = 20 } = {}) => {
   const response = await apiClient.get("/usuarios/paginado", {
     params: { page, size },

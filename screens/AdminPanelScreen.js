@@ -28,12 +28,11 @@ import { List, RadioButton, Switch, DateTimePicker } from "react-native-paper";
 import AuctionModal from "../components/AuctionModal";
 import SearchableRadioList from "../components/SearchableRadioList";
 
-import { getUsersPaginado, createteUser, getCabaneros } from "../services/userService";
+import { getUsersPaginado, createteUser, getCabaneros, getJefesCorrales, getRoles, updateUser, deleteUser } from "../services/userService";
 import { getAuctions, getAuctionsPaginado, getAuctionById, createAuction, updateAuction, updateAuctionRegla, deleteAuction } from "../services/auctionService";
 import { getLots, getLotsPaginado, createLot, updateLot, deleteLot } from "../services/lotService";
 import { getBidsPaginado, createBid, updateBid, deleteBid } from "../services/bidService";
 
-import { updateUser, deleteUser } from "../services/userService";
 import { getCabanas, getCabanasPaginado, createCabana, updateCabana, deleteCabana } from "../services/cabanaService";
 import PDFGenerator from "../components/PDFGenerator";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -52,6 +51,12 @@ import { File } from "expo-file-system";
 import { generarContratoParaLote } from "../services/contratoService";
 import RemateEnVivoAdminCard from "../modules/remateEnVivo/components/RemateEnVivoAdminCard";
 import { isModoEnVivo } from "../modules/remateEnVivo/services/remateEnVivoApi";
+import {
+  isJefeRolName,
+  isStaffRolId,
+  normalizeRolName,
+  rolePriority,
+} from "../utils/roles";
 
 const TAB_SCROLL_EXTRA_BOTTOM = 32;
 
@@ -98,6 +103,16 @@ export default function AdminPanelScreen({ navigation }) {
   const [currentRolId, setCurrentRolId] = useState(null);
   const [menuVisible, setMenuVisible] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isJefe, setIsJefe] = useState(false);
+  const [rolName, setRolName] = useState(null);
+  const [roleOptions, setRoleOptions] = useState([
+    { id: 1, name: "CLIENTE" },
+    { id: 2, name: "ADMIN" },
+    { id: 3, name: "COLABORADOR" },
+    { id: 4, name: "SUPER_USUARIO" },
+    { id: 5, name: "CABAÑERO" },
+  ]);
+  const [jefesCorrales, setJefesCorrales] = useState([]);
 
   const showToast = useCallback((message) => {
     setSnackbar({ visible: true, message });
@@ -139,17 +154,12 @@ export default function AdminPanelScreen({ navigation }) {
     };
   }, []);
 
-  const ROLE_PRIORITY = { 1: 1, 5: 1, 3: 2, 2: 3, 4: 4 }; // CLIENTE / CABAÑERO < COLABORADOR < ADMIN < SUPER_USUARIO
-  const ROLE_OPTIONS = [
-    { id: 1, name: "CLIENTE" },
-    { id: 2, name: "ADMIN" },
-    { id: 3, name: "COLABORADOR" },
-    { id: 4, name: "SUPER_USUARIO" },
-    { id: 5, name: "CABAÑERO" },
-  ];
-  const editableRoleOptions = ROLE_OPTIONS
-    .filter(r => r.id !== 4)
-    .filter(r => (ROLE_PRIORITY[currentRolId] || 0) > (ROLE_PRIORITY[r.id] || 0));
+  const currentPriority = rolePriority(
+    roleOptions.find((r) => Number(r.id) === Number(currentRolId)) || { name: rolName }
+  );
+  const editableRoleOptions = roleOptions
+    .filter((r) => normalizeRolName(r.name) !== "SUPER_USUARIO")
+    .filter((r) => currentPriority > rolePriority(r));
 
   const buildUserPayload = (user, includePassword = false) => {
     const rolId = typeof user?.rol === "object" && user?.rol !== null
@@ -240,6 +250,7 @@ export default function AdminPanelScreen({ navigation }) {
   const [cabanasForSelect, setCabanasForSelect] = useState([]);
   // Usuarios con rol CABAÑERO: candidatos a responsable de una cabaña
   const [cabaneros, setCabaneros] = useState([]);
+  // jefesCorrales se declara arriba con el resto de auth
   // Un lote solo admite cabañas del remate elegido (el servidor también lo exige).
   const cabanasParaLote = (() => {
     const remate = rematesForLotFilter.find(
@@ -280,27 +291,52 @@ export default function AdminPanelScreen({ navigation }) {
     const loadCurrentRole = async () => {
       try {
         const stored = await AsyncStorage.getItem("rol");
+        const storedName = await AsyncStorage.getItem("rolName");
+        setRolName(storedName);
         if (!stored) {
           setCurrentRolId(null);
           setIsAdmin(false);
+          setIsJefe(false);
           return;
         }
         const asNumber = parseInt(stored, 10);
         if (Number.isNaN(asNumber)) {
           setCurrentRolId(null);
           setIsAdmin(false);
+          setIsJefe(false);
           return;
         }
         setCurrentRolId(asNumber);
-        // ADMIN (2), COLABORADOR (3), SUPER_USUARIO (4)
-        setIsAdmin(asNumber === 2 || asNumber === 3 || asNumber === 4);
+        const staff = isStaffRolId(asNumber);
+        const jefe = isJefeRolName(storedName);
+        setIsAdmin(staff);
+        setIsJefe(jefe && !staff);
+        if (jefe && !staff) {
+          setActiveTab("lotes");
+        }
       } catch (error) {
         console.error("Error leyendo rol actual:", error);
         setCurrentRolId(null);
         setIsAdmin(false);
+        setIsJefe(false);
       }
     };
     loadCurrentRole();
+  }, []);
+
+  useEffect(() => {
+    getRoles()
+      .then((list) => {
+        if (Array.isArray(list) && list.length > 0) {
+          setRoleOptions(
+            list.map((r) => ({ id: r.id, name: r.name || String(r.id) }))
+          );
+        }
+      })
+      .catch(() => {});
+    getJefesCorrales()
+      .then((list) => setJefesCorrales(Array.isArray(list) ? list : []))
+      .catch(() => setJefesCorrales([]));
   }, []);
 
   useEffect(() => {
@@ -1288,7 +1324,14 @@ export default function AdminPanelScreen({ navigation }) {
           onMenu={() => setMenuVisible(true)}
           onLogout={async () => {
             try {
-              await AsyncStorage.multiRemove(["usuario", "isLoggedIn", "rol", "authToken", "userId"]);
+              await AsyncStorage.multiRemove([
+                "usuario",
+                "isLoggedIn",
+                "rol",
+                "rolName",
+                "authToken",
+                "userId",
+              ]);
             } finally {
               navigation.reset({
                 index: 0,
@@ -1297,24 +1340,26 @@ export default function AdminPanelScreen({ navigation }) {
             }
           }}
         />
-        <Title style={styles.title}>PANEL ADMINISTADOR</Title>
+        <Title style={styles.title}>
+          {isJefe ? "PANEL JEFE DE CORRALES" : "PANEL ADMINISTADOR"}
+        </Title>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsContainer} contentContainerStyle={styles.tabsContent}>
-          {renderTabButton('usuarios', 'Usuarios', 'account')}
-          {renderTabButton('remates', 'Prelances', 'calendar')}
+          {!isJefe && renderTabButton('usuarios', 'Usuarios', 'account')}
+          {!isJefe && renderTabButton('remates', 'Prelances', 'calendar')}
           {renderTabButton('lotes', 'Lotes', 'cow')}
-          {renderTabButton('cabanas', 'Cabañas', 'home')}
-          {renderTabButton('pujas', 'Pujas', 'gavel')}
-          {renderTabButton('reportes', 'Reportes', 'chart-line')}
+          {!isJefe && renderTabButton('cabanas', 'Cabañas', 'home')}
+          {!isJefe && renderTabButton('pujas', 'Pujas', 'gavel')}
+          {!isJefe && renderTabButton('reportes', 'Reportes', 'chart-line')}
 
         </ScrollView>
 
         <View style={styles.contentContainer}>
-          {activeTab === 'usuarios' && renderUsersTab()}
-          {activeTab === 'remates' && renderAuctionsTab()}
+          {!isJefe && activeTab === 'usuarios' && renderUsersTab()}
+          {!isJefe && activeTab === 'remates' && renderAuctionsTab()}
           {activeTab === 'lotes' && renderLotsTab()}
-          {activeTab === 'cabanas' && renderCabanasTab()}
-          {activeTab === 'pujas' && renderBidsTab()}
-          {activeTab === 'reportes' && renderReportsTab()}
+          {!isJefe && activeTab === 'cabanas' && renderCabanasTab()}
+          {!isJefe && activeTab === 'pujas' && renderBidsTab()}
+          {!isJefe && activeTab === 'reportes' && renderReportsTab()}
 
         </View>
 
@@ -1522,6 +1567,13 @@ export default function AdminPanelScreen({ navigation }) {
                     : {}),
                   modoOperacion: rest.modoOperacion || "PRELANCE",
                   urlTransmision: rest.urlTransmision || null,
+                  comisionCompra:
+                    rest.comisionCompra != null && Number.isFinite(Number(rest.comisionCompra))
+                      ? Number(rest.comisionCompra)
+                      : null,
+                  jefesCorrales: Array.isArray(rest.jefesCorrales)
+                    ? rest.jefesCorrales.map((j) => ({ id: j.id }))
+                    : [],
                 };
 
                 /*
@@ -1644,6 +1696,7 @@ export default function AdminPanelScreen({ navigation }) {
 
             editingAuction={editingAuction}
             cabanas={cabanasForSelect}
+            jefes={jefesCorrales}
           />
 
 
@@ -2037,7 +2090,7 @@ export default function AdminPanelScreen({ navigation }) {
           visible={menuVisible}
           onClose={() => setMenuVisible(false)}
           navigation={navigation}
-          isAdmin={isAdmin}
+          isAdmin={isAdmin || isJefe}
         />
         {loading && (
           <View style={styles.loadingOverlay}>

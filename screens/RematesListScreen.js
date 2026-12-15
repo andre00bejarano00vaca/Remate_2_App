@@ -110,17 +110,9 @@ export default function RematesListScreen({ navigation }) {
 
   const loadRole = useCallback(async () => {
     try {
-      const stored = await AsyncStorage.getItem("rol");
-
-      if (!stored) {
-        setIsAdmin(false);
-        return;
-      }
-
-      const rolId = parseInt(stored, 10);
-
-      // ADMIN (2), COLABORADOR (3), SUPER_USUARIO (4)
-      setIsAdmin(rolId === 2 || rolId === 3 || rolId === 4);
+      const { loadPanelAccess } = await import("../utils/loadPanelAccess");
+      const { canAccess } = await loadPanelAccess();
+      setIsAdmin(canAccess);
     } catch {
       setIsAdmin(false);
     }

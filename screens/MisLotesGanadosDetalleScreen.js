@@ -15,8 +15,10 @@ import AppHeader from "../components/AppHeader";
 import SideMenu from "../components/SideMenu";
 import LoteExtraInfo from "../components/LoteExtraInfo";
 import { getLotesGanadosPorRemate } from "../services/bidService";
+import { getAuctionById } from "../services/auctionService";
 import { resolveUserId } from "../utils/resolveUserId";
 import { CattleColors, CattleShadows } from "../styles/colors";
+import { loadPanelAccess, SESSION_KEYS } from "../utils/loadPanelAccess";
 
 const PAGE_SIZE = 20;
 
@@ -26,6 +28,14 @@ function formatMonto(monto) {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   })} Bs`;
+}
+
+function formatPct(pct) {
+  if (pct == null || Number.isNaN(Number(pct))) return null;
+  return `${Number(pct).toLocaleString("es-BO", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })} %`;
 }
 
 export default function MisLotesGanadosDetalleScreen({ route, navigation }) {
@@ -41,6 +51,7 @@ export default function MisLotesGanadosDetalleScreen({ route, navigation }) {
   const [error, setError] = useState(null);
   const [menuVisible, setMenuVisible] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [comisionPct, setComisionPct] = useState(null);
   const hasLoadedRef = useRef(false);
 
   const load = useCallback(
@@ -55,8 +66,19 @@ export default function MisLotesGanadosDetalleScreen({ route, navigation }) {
       else setLoading(true);
       setError(null);
       try {
-        const rol = await AsyncStorage.getItem("rol");
-        setIsAdmin(String(rol) === "1" || String(rol).toLowerCase() === "admin");
+        const { canAccess } = await loadPanelAccess();
+        setIsAdmin(canAccess);
+
+        if (!append) {
+          try {
+            const remate = await getAuctionById(remateId);
+            const pct =
+              remate?.comisionCompra != null ? Number(remate.comisionCompra) : null;
+            setComisionPct(Number.isFinite(pct) ? pct : null);
+          } catch {
+            setComisionPct(null);
+          }
+        }
 
         const userId = await resolveUserId();
         if (!userId) {
@@ -102,13 +124,23 @@ export default function MisLotesGanadosDetalleScreen({ route, navigation }) {
   }, [loading, loadingMore, page, totalPages, load]);
 
   const logout = async () => {
-    await AsyncStorage.multiRemove(["usuario", "isLoggedIn", "rol", "authToken", "userId"]);
+    await AsyncStorage.multiRemove(SESSION_KEYS);
     navigation.reset({ index: 0, routes: [{ name: "Login" }] });
   };
 
   const renderItem = ({ item }) => {
     const lote = item?.lote || {};
     const num = lote.numLote ?? lote.id ?? "—";
+    const adjudicado =
+      item?.monto != null && Number.isFinite(Number(item.monto))
+        ? Number(item.monto)
+        : null;
+    const comisionMonto =
+      adjudicado != null && comisionPct != null
+        ? (adjudicado * comisionPct) / 100
+        : null;
+    const totalPagar =
+      adjudicado == null ? null : adjudicado + (comisionMonto ?? 0);
     return (
       <Card style={styles.card}>
         <Card.Content>
@@ -122,7 +154,13 @@ export default function MisLotesGanadosDetalleScreen({ route, navigation }) {
             <Text style={styles.meta}>Cabaña: {lote.cabana.nombre}</Text>
           ) : null}
           <LoteExtraInfo lote={lote} mode="lines" />
-          <Text style={styles.monto}>Puja ganadora: {formatMonto(item?.monto)}</Text>
+          <Text style={styles.monto}>Monto adjudicado: {formatMonto(adjudicado)}</Text>
+          <Text style={styles.meta}>
+            Comisión
+            {formatPct(comisionPct) ? ` (${formatPct(comisionPct)})` : ""}
+            : {formatMonto(comisionMonto)}
+          </Text>
+          <Text style={styles.total}>Total a pagar: {formatMonto(totalPagar)}</Text>
         </Card.Content>
       </Card>
     );
@@ -178,7 +216,10 @@ export default function MisLotesGanadosDetalleScreen({ route, navigation }) {
             error ? (
               <Text style={styles.error}>{error}</Text>
             ) : (
-              <Text style={styles.hint}>Lotes adjudicados en este remate.</Text>
+              <Text style={styles.hint}>
+                Lotes adjudicados. Total a pagar = monto adjudicado + comisión del remate
+                {formatPct(comisionPct) ? ` (${formatPct(comisionPct)})` : ""}.
+              </Text>
             )
           }
           ListEmptyComponent={
@@ -263,6 +304,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "700",
     color: CattleColors.black,
+  },
+  total: {
+    marginTop: 4,
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#1B5E20",
   },
   empty: {
     paddingVertical: 48,

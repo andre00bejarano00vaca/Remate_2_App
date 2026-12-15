@@ -375,6 +375,7 @@ export default function AuctionModal({
   onSave,
   editingAuction,
   cabanas,
+  jefes = [],
   saving = false,
 }) {
   const [auction, setAuction] = useState({});
@@ -626,8 +627,14 @@ export default function AuctionModal({
       reglaIncremento = regla;
     }
 
+    const rawComision = String(auction?.comisionCompra ?? '')
+      .trim()
+      .replace(',', '.');
+    const pct = rawComision ? Number(rawComision) : null;
+
     onSave({
       ...auction,
+      comisionCompra: pct != null && Number.isFinite(pct) ? pct : null,
       reglaIncremento,
 
       /*
@@ -836,6 +843,24 @@ export default function AuctionModal({
             />
           )}
 
+          <TextInput
+            label="Comisión por compra (%)"
+            value={
+              auction?.comisionCompra != null && auction?.comisionCompra !== ''
+                ? String(auction.comisionCompra)
+                : ''
+            }
+            onChangeText={(t) =>
+              setAuction((p) => ({
+                ...p,
+                comisionCompra: t,
+              }))
+            }
+            style={styles.input}
+            keyboardType="decimal-pad"
+            placeholder="Ej: 1.5 — aplica a todos los compradores"
+          />
+
           {/* =======================
               CABAÑA
           ======================= */}
@@ -859,6 +884,26 @@ export default function AuctionModal({
                   cabanas: items.map((c) => ({ id: c.id, nombre: c.nombre })),
                 };
               })
+            }
+          />
+
+          <Text style={styles.sectionLabel}>Jefes de corrales</Text>
+          <SearchableCheckList
+            items={(jefes || []).map((j) => ({
+              id: j.id,
+              nombre: j.nombre?.trim() || j.username || `Usuario #${j.id}`,
+            }))}
+            values={(Array.isArray(auction?.jefesCorrales)
+              ? auction.jefesCorrales
+              : []
+            ).map((j) => j.id)}
+            searchPlaceholder="Buscar jefe"
+            emptyText="No hay usuarios con rol Jefe de corrales"
+            onChange={(ids, items) =>
+              setAuction((p) => ({
+                ...p,
+                jefesCorrales: items.map((j) => ({ id: j.id, nombre: j.nombre })),
+              }))
             }
           />
 
