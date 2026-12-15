@@ -150,6 +150,7 @@ export default function usePujaWebSocket({
     setIncrementoSiguiente,
     setFechaFin,
     setContadorMeta,
+    setConnectionStatus,
 
     pendingUserBidRef,
     lastUserBidValueRef,
@@ -158,6 +159,11 @@ export default function usePujaWebSocket({
     onOutbid,
     onFinalizado,
 }) {
+    const setConn = (status) => {
+        if (typeof setConnectionStatus === 'function') {
+            setConnectionStatus(status);
+        }
+    };
     const ws = useRef(null);
     const reconnectTimeout = useRef(null);
     const reconnectAttempts = useRef(0);
@@ -257,8 +263,10 @@ export default function usePujaWebSocket({
 
     useEffect(() => {
         if (!loteid || !remateid) {
+            setConn('disconnected');
             return;
         }
+        setConn('connecting');
 
         const remateId = remateid;
         const wsUrl = `${wsBaseUrl}/ws/puja/${remateId}/${loteid}`;
@@ -312,6 +320,7 @@ export default function usePujaWebSocket({
 
             socket.onopen = () => {
                 reconnectAttempts.current = 0;
+                setConn('connected');
                 obtenerContador();
             };
 
@@ -342,6 +351,7 @@ export default function usePujaWebSocket({
             socket.onerror = (error) => {
               // No usar console.error: LogBox lo muestra como overlay rojo en cada corte de red.
               console.log('[PUJA WS] error:', error?.message || error);
+              setConn('disconnected');
             };
 
             socket.onclose = (event) => {
@@ -350,12 +360,15 @@ export default function usePujaWebSocket({
 
                 if (shouldReconnect.current && appState.current === 'active') {
                     reconnectAttempts.current++;
+                    setConn('reconnecting');
                     const delay = Math.min(reconnectAttempts.current * 2000, 10000);
                     console.log(`[PUJA WS] reintento en ${delay / 1000}s`);
                     clearTimeout(reconnectTimeout.current);
                     reconnectTimeout.current = setTimeout(() => {
                         conectarWebSocket();
                     }, delay);
+                } else {
+                    setConn('disconnected');
                 }
             };
         };

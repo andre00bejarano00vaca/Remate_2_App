@@ -61,6 +61,9 @@ import { File } from "expo-file-system";
 import { generarContratoParaLote } from "../services/contratoService";
 import RemateEnVivoAdminCard from "../modules/remateEnVivo/components/RemateEnVivoAdminCard";
 import { isModoEnVivo } from "../modules/remateEnVivo/services/remateEnVivoApi";
+import RemateStageStepper, {
+  hintForRemateStage,
+} from "../components/RemateStageStepper";
 import {
   isJefeRolName,
   isStaffRolId,
@@ -1058,6 +1061,11 @@ export default function AdminPanelScreen({ navigation }) {
                     </Chip>
                   ) : null}
                 </View>
+
+                <RemateStageStepper
+                  remate={a}
+                  hint={hintForRemateStage(a)}
+                />
 
                 {/* —— 1. Datos —— */}
                 <View style={stylesCardRemate.sectionBox}>

@@ -15,6 +15,9 @@ export default function PujaPanel({
   unidad = "Bs",
   totalPagar = null,
   precioUnitario = null,
+  formulaTotal = null,
+  formulaUnitario = null,
+  connectionStatus = "connected",
 }) {
   const cardScale = useRef(new Animated.Value(1)).current;
   const amountScale = useRef(new Animated.Value(1)).current;
@@ -115,8 +118,21 @@ export default function PujaPanel({
   const winning = showStatus && isWinning;
   const losing = showStatus && !isWinning;
 
+  const offline =
+    connectionStatus === "disconnected" || connectionStatus === "reconnecting";
+
   return (
     <Animated.View style={[styles.wrap, { transform: [{ scale: cardScale }] }]}>
+      {offline ? (
+        <View style={styles.offlineBanner} accessibilityRole="alert">
+          <Icon source="wifi-off" size={18} color={CattleColors.white} />
+          <Text style={styles.offlineText}>
+            {connectionStatus === "reconnecting"
+              ? "Reconectando con el remate…"
+              : "Sin conexión en vivo. Reintentando…"}
+          </Text>
+        </View>
+      ) : null}
       {showStatus && (
         <Animated.View
           style={[
@@ -207,12 +223,20 @@ export default function PujaPanel({
         </Animated.Text>
 
         {totalPagar != null && unidad && unidad !== "Bs" ? (
-          <Text style={styles.totalHint}>
-            Total {Number(totalPagar).toLocaleString("es-BO")} Bs
-            {precioUnitario != null
-              ? ` · ${Number(precioUnitario).toLocaleString("es-BO")} Bs/animal`
-              : ""}
-          </Text>
+          <View style={styles.calcBlock}>
+            <Text style={styles.totalHint}>
+              Total {Number(totalPagar).toLocaleString("es-BO")} Bs
+              {precioUnitario != null
+                ? ` · ${Number(precioUnitario).toLocaleString("es-BO")} Bs/animal`
+                : ""}
+            </Text>
+            {formulaTotal ? (
+              <Text style={styles.formulaText}>Cálculo: {formulaTotal}</Text>
+            ) : null}
+            {formulaUnitario ? (
+              <Text style={styles.formulaText}>Promedio: {formulaUnitario}</Text>
+            ) : null}
+          </View>
         ) : null}
 
         <View style={styles.nextRow}>
@@ -262,6 +286,31 @@ export default function PujaPanel({
 const styles = StyleSheet.create({
   wrap: {
     marginBottom: 18,
+  },
+  offlineBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#5C3B12",
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 10,
+  },
+  offlineText: {
+    flex: 1,
+    color: "#FFE8C7",
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  calcBlock: {
+    marginTop: 6,
+  },
+  formulaText: {
+    marginTop: 2,
+    fontSize: 12,
+    color: CattleColors.mediumGray,
+    fontWeight: "500",
   },
   banner: {
     flexDirection: "row",

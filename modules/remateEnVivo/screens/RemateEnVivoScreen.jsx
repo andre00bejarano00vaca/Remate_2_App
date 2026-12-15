@@ -23,6 +23,10 @@ import { apiBaseUrl, wsBaseUrl } from "../../../config/env";
 import apiClient from "../../../api/apiClient";
 import { CattleColors } from "../../../styles/colors";
 import {
+  formulaPromedioAnimal,
+  formulaTotalDesdePuja,
+} from "../../../utils/modoVenta";
+import {
   getMyPuja,
   markNotifiedOutbid,
   markPujaOutbid,
@@ -60,6 +64,7 @@ export default function RemateEnVivoScreen({ route, navigation }) {
     precioUnitario: null,
     factor: null,
   });
+  const [connectionStatus, setConnectionStatus] = useState("connecting");
   const [isBidding, setIsBidding] = useState(false);
   const [myBidMonto, setMyBidMonto] = useState(null);
   const [userId, setUserId] = useState(null);
@@ -200,6 +205,7 @@ export default function RemateEnVivoScreen({ route, navigation }) {
     setIncrementoSiguiente: setIncrementoServidor,
     setFechaFin: () => {},
     setContadorMeta,
+    setConnectionStatus,
     pendingUserBidRef,
     lastUserBidValueRef,
     userIdRef,
@@ -395,6 +401,17 @@ export default function RemateEnVivoScreen({ route, navigation }) {
             unidad={contadorMeta?.unidad || "Bs"}
             totalPagar={contadorMeta?.totalPagar}
             precioUnitario={contadorMeta?.precioUnitario}
+            formulaTotal={
+              displayCounter > 0
+                ? formulaTotalDesdePuja(displayCounter, loteActual)
+                : null
+            }
+            formulaUnitario={
+              displayCounter > 0
+                ? formulaPromedioAnimal(displayCounter, loteActual)
+                : null
+            }
+            connectionStatus={connectionStatus}
           />
         )}
 

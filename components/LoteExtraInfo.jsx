@@ -7,7 +7,12 @@ import {
   getFilledLoteExtraFields,
   resolveCantidadCabezas,
 } from "../utils/loteExtraFields";
-import { normalizeModoVenta, pesoTotalDeLote } from "../utils/modoVenta";
+import {
+  formulaPromedioAnimal,
+  formulaTotalDesdePuja,
+  normalizeModoVenta,
+  pesoTotalDeLote,
+} from "../utils/modoVenta";
 import { CattleColors } from "../styles/colors";
 
 /**
@@ -111,6 +116,20 @@ function getMontosLote(lote, valorPuja) {
     }
   }
 
+  if (modo === "AL_PESO") {
+    items.push({
+      key: "modoHint",
+      label: "Modo de venta",
+      value: "Al peso (la puja es Bs por kilo)",
+    });
+  } else if (modo === "POR_BULTO") {
+    items.push({
+      key: "modoHint",
+      label: "Modo de venta",
+      value: "Por bulto (la puja es Bs por animal)",
+    });
+  }
+
   if (live && modo === "AL_PESO") {
     pushIfPositive(items, "precioKg", "Precio por kg (puja)", Number(valorPuja));
   } else if (!live && modo === "AL_PESO") {
@@ -126,16 +145,38 @@ function getMontosLote(lote, valorPuja) {
         ? live
           ? "Precio unitario (puja)"
           : "Precio unitario"
-        : live
+        : modo === "AL_PESO"
           ? "Precio promedio / animal"
-          : "Precio promedio / animal";
+          : live
+            ? "Precio promedio / animal"
+            : "Precio promedio / animal";
     pushIfPositive(items, "porUnidad", labelUnidad, montos.porUnidad);
+    if (live) {
+      const fProm = formulaPromedioAnimal(valorPuja, lote);
+      if (fProm && montos.porUnidad != null) {
+        items.push({
+          key: "formulaProm",
+          label: "Cálculo promedio",
+          value: fProm,
+        });
+      }
+    }
     pushIfPositive(
       items,
       "total",
       live ? "Precio total (puja)" : "Precio total",
       montos.total
     );
+    if (live) {
+      const fTot = formulaTotalDesdePuja(valorPuja, lote);
+      if (fTot && montos.total != null) {
+        items.push({
+          key: "formulaTotal",
+          label: "Cálculo total",
+          value: fTot,
+        });
+      }
+    }
   }
 
   return items;

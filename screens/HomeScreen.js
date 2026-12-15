@@ -8,6 +8,10 @@ import LoteInfoScreen from "../components/LoteInfoScreen";
 import LiveImageScreen from "../components/LiveImageScreen";
 import LoteExtraInfo from "../components/LoteExtraInfo";
 import PujaPanel from "../components/PujaPanel";
+import {
+    formulaPromedioAnimal,
+    formulaTotalDesdePuja,
+} from "../utils/modoVenta";
 import EventSource from 'react-native-event-source';
 import useEventosWS from "../services/useEventosWS";
 import { procesarEvento } from "../services/procesarEvento";
@@ -121,6 +125,7 @@ export default function HomeScreen({ navigation, route }) {
         precioUnitario: null,
         factor: null,
     });
+    const [connectionStatus, setConnectionStatus] = useState("connecting");
     const displayCounter = Number(counter) || 0;
     const { siguientePuja: siguientePujaLocal, incremento: incrementoLocal } = usePuja(
         displayCounter,
@@ -230,6 +235,7 @@ usePujaWebSocket({
     setLeaderUserId,
     setIncrementoSiguiente: setIncrementoServidor,
     setContadorMeta,
+    setConnectionStatus,
     setFechaFin: setRemateFechaFin,
 
     pendingUserBidRef,
@@ -835,6 +841,17 @@ usePujaWebSocket({
                     unidad={contadorMeta?.unidad || "Bs"}
                     totalPagar={contadorMeta?.totalPagar}
                     precioUnitario={contadorMeta?.precioUnitario}
+                    formulaTotal={
+                      displayCounter > 0
+                        ? formulaTotalDesdePuja(displayCounter, loteParam)
+                        : null
+                    }
+                    formulaUnitario={
+                      displayCounter > 0
+                        ? formulaPromedioAnimal(displayCounter, loteParam)
+                        : null
+                    }
+                    connectionStatus={connectionStatus}
                 />
 
 
