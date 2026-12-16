@@ -1,6 +1,7 @@
 import * as Print from "expo-print";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
+import { formulaTotalDesdePuja, totalDesdeContador } from "../utils/modoVenta";
 
 const escapeHtml = (value) =>
   String(value ?? "")
@@ -47,8 +48,9 @@ const safeFilePart = (value) =>
     .slice(0, 40) || "X";
 
 /**
- * Contrato por lote (A4, Arial 11, márgenes del requerimiento).
- * Texto legal base editable cuando pasen el borrador definitivo.
+ * Contrato por lote (A4, Arial 11).
+ * El monto es el total en Bs (al peso y por bulto se calculan).
+ * El texto legal se reemplaza cuando la empresa entregue el borrador definitivo.
  */
 export async function generarContratoLote(pujaGanadora) {
   if (!pujaGanadora?.lote) {
@@ -74,8 +76,20 @@ export async function generarContratoLote(pujaGanadora) {
   const ganadorNombre = usuario.nombre || "—";
   const ganadorCi = usuario.ci != null ? String(usuario.ci) : "—";
   const ganadorTel = usuario.celular != null ? String(usuario.celular) : "—";
-  const monto = Number(pujaGanadora.monto) || 0;
-  const montoTxt = monto.toLocaleString("es-BO");
+  const contador = Number(pujaGanadora.monto);
+  const total = totalDesdeContador(contador, lote);
+  const montoMostrar = total != null ? total : contador;
+  const montoTxt = Number.isFinite(montoMostrar)
+    ? montoMostrar.toLocaleString("es-BO", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })
+    : "—";
+  const formula = formulaTotalDesdePuja(contador, lote);
+  const detallePuja =
+    formula && total != null && total !== contador
+      ? `<p class="dato"><span class="label">Detalle de la puja:</span> ${escapeHtml(formula)}</p>`
+      : "";
   const fechaPuja = formatearFecha(pujaGanadora.fecha);
   const vendedorNombre = cabanaVendedor.nombre || "—";
   const vendedorTel =
@@ -88,11 +102,9 @@ export async function generarContratoLote(pujaGanadora) {
   <meta charset="utf-8" />
   <title>Contrato ${escapeHtml(remateNombre)} Lote ${escapeHtml(numLote)}</title>
   <style>
-    @page {
-      size: A4;
-      margin: 6.3cm 2.3cm 3.0cm 2.3cm;
-    }
+    @page { size: A4; margin: 12mm; }
     * { box-sizing: border-box; }
+    html, body { background: #fff; }
     body {
       font-family: Arial, Helvetica, sans-serif;
       font-size: 11pt;
@@ -104,7 +116,6 @@ export async function generarContratoLote(pujaGanadora) {
     .sheet {
       border: 1.5pt solid #000;
       padding: 14pt 16pt;
-      min-height: 18cm;
     }
     h1 {
       text-align: center;
@@ -162,6 +173,7 @@ export async function generarContratoLote(pujaGanadora) {
       <p class="dato"><span class="label">Lote N°:</span> ${escapeHtml(numLote)} — ${escapeHtml(loteNombre)}</p>
       <p class="dato"><span class="label">Raza:</span> ${escapeHtml(raza)}</p>
       <p class="dato"><span class="label">Monto de la compra:</span> ${escapeHtml(montoTxt)} Bs</p>
+      ${detallePuja}
       <p class="dato"><span class="label">Fecha/hora de la puja ganadora:</span> ${escapeHtml(fechaPuja)}</p>
     </div>
 
