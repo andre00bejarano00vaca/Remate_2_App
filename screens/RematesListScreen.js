@@ -13,6 +13,7 @@ import {
 import { Card, Text } from "react-native-paper";
 import { useFocusEffect } from "@react-navigation/native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { endSession } from "../services/authSession";
 
 import { getAuctionsPaginado } from "../services/auctionService";
 import { apiBaseUrl } from "../config/env";
@@ -186,13 +187,7 @@ export default function RematesListScreen({ navigation }) {
 
   const logout = async () => {
     try {
-      await AsyncStorage.multiRemove([
-        "usuario",
-        "isLoggedIn",
-        "rol",
-        "authToken",
-        "userId",
-      ]);
+      await endSession();
     } finally {
       navigation.reset({
         index: 0,

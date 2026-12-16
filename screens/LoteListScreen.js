@@ -12,6 +12,7 @@ import { getLots } from "../services/lotService";
 import { getAuctionById } from "../services/auctionService";
 import { CattleColors, CattleShadows } from "../styles/colors";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { endSession } from "../services/authSession";
 import AppHeader from "../components/AppHeader";
 import SideMenu from "../components/SideMenu";
 import LoteExtraInfo from "../components/LoteExtraInfo";
@@ -129,13 +130,7 @@ export default function LotesListScreen({ route, navigation }) {
         onMenu={() => setMenuVisible(true)}
         onLogout={async () => {
           try {
-            await AsyncStorage.multiRemove([
-              "usuario",
-              "isLoggedIn",
-              "rol",
-              "authToken",
-              "userId",
-            ]);
+            await endSession();
           } finally {
             navigation.reset({
               index: 0,

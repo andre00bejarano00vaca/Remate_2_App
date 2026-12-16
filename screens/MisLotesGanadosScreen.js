@@ -11,6 +11,7 @@ import {
 import { Text, Card } from "react-native-paper";
 import { useFocusEffect } from "@react-navigation/native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { endSession } from "../services/authSession";
 
 import AppHeader from "../components/AppHeader";
 import SideMenu from "../components/SideMenu";
@@ -97,14 +98,7 @@ export default function MisLotesGanadosScreen({ navigation }) {
   }, [loading, loadingMore, page, totalPages, load]);
 
   const logout = async () => {
-    await AsyncStorage.multiRemove([
-      "usuario",
-      "isLoggedIn",
-      "rol",
-      "rolName",
-      "authToken",
-      "userId",
-    ]);
+    await endSession();
     navigation.reset({ index: 0, routes: [{ name: "Login" }] });
   };
 

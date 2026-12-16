@@ -3,6 +3,7 @@ import { Modal, View, StyleSheet, TouchableOpacity, Image } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { IconButton, Icon, Text, Divider } from "react-native-paper";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { endSession } from "../services/authSession";
 import { CattleColors, CattleShadows } from "../styles/colors";
 import { isStaffRolId } from "../utils/roles";
 
@@ -35,14 +36,7 @@ export default function SideMenu({
 
   const logout = async () => {
     try {
-      await AsyncStorage.multiRemove([
-        "usuario",
-        "isLoggedIn",
-        "rol",
-        "rolName",
-        "authToken",
-        "userId",
-      ]);
+      await endSession();
     } finally {
       onClose?.();
       navigation.reset({

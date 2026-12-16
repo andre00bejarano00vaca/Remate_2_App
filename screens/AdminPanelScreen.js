@@ -46,6 +46,7 @@ import { getBidsPaginado, createBid, updateBid, deleteBid } from "../services/bi
 import { getCabanas, getCabanasPaginado, createCabana, updateCabana, deleteCabana } from "../services/cabanaService";
 import PDFGenerator from "../components/PDFGenerator";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { authFetch, endSession } from "../services/authSession";
 import ReporteScreen from "../components/Reporte";
 import apiClient from "../api/apiClient";
 import { apiBaseUrl } from "../config/env";
@@ -919,21 +920,22 @@ export default function AdminPanelScreen({ navigation }) {
                     <Text style={styles.userEmail}>CI: {user.ci || "—"}</Text>
                     <View style={styles.chipContainer}>
                       <Chip
-                        style={{ marginRight: 8, marginBottom: 8 }}
-                        textStyle={{
-                          color: user.aprobado
-                            ? CattleColors.success
-                            : CattleColors.error
+                        style={{
+                          marginRight: 8,
+                          marginBottom: 8,
+                          backgroundColor: user.aprobado ? "#047857" : "#B45309",
                         }}
+                        textStyle={styles.solidChipText}
                       >
-                        {user.aprobado ? 'Aprobado' : 'Pendiente'}
+                        {user.aprobado ? "Aprobado" : "Pendiente"}
                       </Chip>
                       <Chip
                         style={{
                           marginRight: 8,
                           marginBottom: 8,
-                          backgroundColor: CattleColors.accent
+                          backgroundColor: "#8A6D3D",
                         }}
+                        textStyle={styles.solidChipText}
                       >
                         {user.rol?.name || "—"}
                       </Chip>
@@ -1042,7 +1044,7 @@ export default function AdminPanelScreen({ navigation }) {
                       compact
                       icon="check-circle"
                       style={stylesCardRemate.chipFinalizado}
-                      textStyle={stylesCardRemate.chipFinalizadoText}
+                      textStyle={styles.solidChipText}
                     >
                       Finalizado
                     </Chip>
@@ -1051,12 +1053,17 @@ export default function AdminPanelScreen({ navigation }) {
                       compact
                       icon={enVivo ? "broadcast" : "format-list-bulleted"}
                       style={enVivo ? stylesCardRemate.chipVivo : stylesCardRemate.chipPrelance}
+                      textStyle={styles.solidChipText}
                     >
                       {enVivo ? "En vivo · activo" : "Prelance · activo"}
                     </Chip>
                   )}
                   {!finalizado && a.estado?.trim() ? (
-                    <Chip compact style={stylesCardRemate.chipEstado}>
+                    <Chip
+                      compact
+                      style={stylesCardRemate.chipEstado}
+                      textStyle={styles.solidChipText}
+                    >
                       {a.estado.trim()}
                     </Chip>
                   ) : null}
@@ -1262,8 +1269,12 @@ export default function AdminPanelScreen({ navigation }) {
         <Chip
           selected={lotRemateFilter === "all"}
           onPress={() => handleLotRemateFilter("all")}
-          style={styles.filterChip}
-          showSelectedOverlay
+          style={[
+            styles.filterChip,
+            lotRemateFilter === "all" && styles.filterChipOn,
+          ]}
+          textStyle={lotRemateFilter === "all" ? styles.solidChipText : undefined}
+          showSelectedOverlay={false}
         >
           Todos
         </Chip>
@@ -1272,8 +1283,14 @@ export default function AdminPanelScreen({ navigation }) {
             key={r.id}
             selected={String(lotRemateFilter) === String(r.id)}
             onPress={() => handleLotRemateFilter(r.id)}
-            style={styles.filterChip}
-            showSelectedOverlay
+            style={[
+              styles.filterChip,
+              String(lotRemateFilter) === String(r.id) && styles.filterChipOn,
+            ]}
+            textStyle={
+              String(lotRemateFilter) === String(r.id) ? styles.solidChipText : undefined
+            }
+            showSelectedOverlay={false}
           >
             {r.nombre}
           </Chip>
@@ -1505,14 +1522,7 @@ export default function AdminPanelScreen({ navigation }) {
           onMenu={() => setMenuVisible(true)}
           onLogout={async () => {
             try {
-              await AsyncStorage.multiRemove([
-                "usuario",
-                "isLoggedIn",
-                "rol",
-                "rolName",
-                "authToken",
-                "userId",
-              ]);
+              await endSession();
             } finally {
               navigation.reset({
                 index: 0,
@@ -1806,13 +1816,9 @@ export default function AdminPanelScreen({ navigation }) {
                  */
 
                 if (bannerDeleted) {
-                  const token = await AsyncStorage.getItem("authToken");
-                  await fetch(
+                  await authFetch(
                     `${apiBaseUrl}/api/remates/${remateId}/banner`,
-                    {
-                      method: 'DELETE',
-                      headers: token ? { Authorization: `Bearer ${token}` } : {},
-                    }
+                    { method: "DELETE" }
                   );
                 }
 
@@ -1841,15 +1847,11 @@ export default function AdminPanelScreen({ navigation }) {
                     ? 'PUT'
                     : 'POST';
 
-                  const token = await AsyncStorage.getItem("authToken");
-                  const response = await fetch(
+                  const response = await authFetch(
                     `${apiBaseUrl}/api/remates/${remateId}/banner`,
                     {
                       method,
                       body: formData,
-                      headers: {
-                        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                      },
                     }
                   );
 
@@ -2439,6 +2441,13 @@ const styles = StyleSheet.create({
     paddingRight: 8,
     gap: 8,
   },
+  solidChipText: {
+    color: "#FFFFFF",
+    fontWeight: "700",
+  },
+  filterChipOn: {
+    backgroundColor: "#1F7A54",
+  },
   filterChip: {
     marginRight: 4,
     backgroundColor: CattleColors.white,
@@ -2638,20 +2647,16 @@ const stylesCardRemate = StyleSheet.create({
     marginBottom: 10,
   },
   chipVivo: {
-    backgroundColor: "#C8E6C9",
+    backgroundColor: "#B91C1C",
   },
   chipPrelance: {
-    backgroundColor: "#E3F2FD",
+    backgroundColor: "#1F7A54",
   },
   chipFinalizado: {
-    backgroundColor: "#FFCDD2",
-  },
-  chipFinalizadoText: {
-    color: "#B71C1C",
-    fontWeight: "700",
+    backgroundColor: "#4B5563",
   },
   chipEstado: {
-    backgroundColor: CattleColors.lightGray,
+    backgroundColor: "#8A6D3D",
   },
 
   sectionBox: {

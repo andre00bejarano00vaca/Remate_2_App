@@ -18,7 +18,7 @@ import { getBitacoraAdjudicacion } from "../services/bitacoraService";
 import { getAuctionsPaginado } from "../services/auctionService";
 import { CattleColors, CattleShadows } from "../styles/colors";
 import { isStaffRolId } from "../utils/roles";
-import { SESSION_KEYS } from "../utils/loadPanelAccess";
+import { endSession } from "../services/authSession";
 
 const TIPO_META = {
   LOTE_FINALIZADO: {
@@ -162,7 +162,7 @@ export default function BitacoraAdjudicacionScreen({ navigation, route }) {
   );
 
   const logout = async () => {
-    await AsyncStorage.multiRemove(SESSION_KEYS);
+    await endSession();
     navigation.reset({ index: 0, routes: [{ name: "Login" }] });
   };
 

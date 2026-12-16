@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { Button } from "react-native-paper";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { authFetch, endSession } from "../../../services/authSession";
 
 import AppHeader from "../../../components/AppHeader";
 import SideMenu from "../../../components/SideMenu";
@@ -248,11 +249,7 @@ export default function RemateEnVivoScreen({ route, navigation }) {
       if (!uid) {
         const username = await AsyncStorage.getItem("usuario");
         if (!username) return;
-        const userRes = await fetch(`${apiBaseUrl}/api/usuarios/id/${username}`, {
-          headers: {
-            Authorization: `Bearer ${await AsyncStorage.getItem("authToken")}`,
-          },
-        });
+        const userRes = await authFetch(`${apiBaseUrl}/api/usuarios/id/${username}`);
         if (!userRes.ok) return;
         const userData = await userRes.json();
         uid = userData.id ?? userData;
@@ -261,13 +258,9 @@ export default function RemateEnVivoScreen({ route, navigation }) {
         await AsyncStorage.setItem("userId", String(uid));
       }
 
-      const token = await AsyncStorage.getItem("authToken");
-      const incRes = await fetch(
+      const incRes = await authFetch(
         `${apiBaseUrl}/contador/incrementar/${remateId}/${loteId}?userId=${encodeURIComponent(uid)}`,
-        {
-          method: "POST",
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        }
+        { method: "POST" }
       );
       const incBody = await incRes.text();
       if (!incRes.ok) {
@@ -332,14 +325,7 @@ export default function RemateEnVivoScreen({ route, navigation }) {
   };
 
   const logout = async () => {
-    await AsyncStorage.multiRemove([
-      "usuario",
-      "isLoggedIn",
-      "rol",
-      "rolName",
-      "authToken",
-      "userId",
-    ]);
+    await endSession();
     navigation.reset({ index: 0, routes: [{ name: "Login" }] });
   };
 

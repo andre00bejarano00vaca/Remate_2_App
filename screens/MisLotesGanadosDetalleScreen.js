@@ -9,7 +9,6 @@ import {
 } from "react-native";
 import { Text, Card, IconButton } from "react-native-paper";
 import { useFocusEffect } from "@react-navigation/native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import AppHeader from "../components/AppHeader";
 import SideMenu from "../components/SideMenu";
@@ -18,7 +17,8 @@ import { getLotesGanadosPorRemate } from "../services/bidService";
 import { getAuctionById } from "../services/auctionService";
 import { resolveUserId } from "../utils/resolveUserId";
 import { CattleColors, CattleShadows } from "../styles/colors";
-import { loadPanelAccess, SESSION_KEYS } from "../utils/loadPanelAccess";
+import { loadPanelAccess } from "../utils/loadPanelAccess";
+import { endSession } from "../services/authSession";
 import { etiquetaUnidad, normalizeModoVenta, totalDesdeContador } from "../utils/modoVenta";
 
 const PAGE_SIZE = 20;
@@ -125,7 +125,7 @@ export default function MisLotesGanadosDetalleScreen({ route, navigation }) {
   }, [loading, loadingMore, page, totalPages, load]);
 
   const logout = async () => {
-    await AsyncStorage.multiRemove(SESSION_KEYS);
+    await endSession();
     navigation.reset({ index: 0, routes: [{ name: "Login" }] });
   };
 

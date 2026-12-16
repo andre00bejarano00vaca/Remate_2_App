@@ -16,6 +16,7 @@ import EventSource from 'react-native-event-source';
 import useEventosWS from "../services/useEventosWS";
 import { procesarEvento } from "../services/procesarEvento";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { authFetch, endSession } from "../services/authSession";
 import { usePuja } from "../hook/usePuja";
 import { apiBaseUrl, wsBaseUrl } from "../config/env";
 import AppHeader from "../components/AppHeader";
@@ -163,10 +164,6 @@ export default function HomeScreen({ navigation, route }) {
     });
 
 
-    const getAuthHeader = async () => {
-        const token = await AsyncStorage.getItem("authToken");
-        return token ? { Authorization: `Bearer ${token}` } : {};
-    };
     //web socket-----------------------------------------
     // useEffect(() => {
     //     if (!loteid || !remateid) return; // asegurarse que los IDs existen
@@ -462,9 +459,7 @@ usePujaWebSocket({
                 }
                 if (!username) return;
 
-                const userRes = await fetch(`${apiBaseUrl}/api/usuarios/id/${username}`, {
-                    headers: { ...authHeaderRef.current },
-                });
+                const userRes = await authFetch(`${apiBaseUrl}/api/usuarios/id/${username}`);
                 if (!userRes.ok) return;
 
                 const userData = await userRes.json();
@@ -490,9 +485,7 @@ usePujaWebSocket({
                 console.log("[PUJA] restaurando local", myPuja);
 
                 try {
-                    const res = await fetch(`${apiBaseUrl}/api/pujas/remate/${remateid}`, {
-                        headers: { ...authHeaderRef.current },
-                    });
+                    const res = await authFetch(`${apiBaseUrl}/api/pujas/remate/${remateid}`);
                     if (res.ok) {
                         const pujas = await res.json();
                         const apiMonto = extractUserBidFromPujas(pujas, {
@@ -592,11 +585,7 @@ usePujaWebSocket({
                 return;
             }
 
-            const userRes = await fetch(`${apiBaseUrl}/api/usuarios/id/${username}`, {
-                headers: {
-                    ...(await getAuthHeader()),
-                },
-            });
+            const userRes = await authFetch(`${apiBaseUrl}/api/usuarios/id/${username}`);
 
             if (!userRes.ok) {
                 console.log(`[PUJA] STOP error userId ${elapsed()}`, {
@@ -619,12 +608,7 @@ usePujaWebSocket({
         const incrementUrl =
             `${apiBaseUrl}/contador/incrementar/${remateid}/${loteid}?userId=${encodeURIComponent(userId)}`;
         console.log(`[PUJA] 4. POST /contador/incrementar ${elapsed()}`, { userId });
-        const incRes = await fetch(incrementUrl, {
-            method: "POST",
-            headers: {
-                ...(await getAuthHeader()),
-            },
-        });
+        const incRes = await authFetch(incrementUrl, { method: "POST" });
         const incBody = await incRes.text();
         if (!incRes.ok) {
             if (incRes.status === 409) {
@@ -709,13 +693,7 @@ usePujaWebSocket({
 
     const logout = async () => {
         try {
-            await AsyncStorage.multiRemove([
-                "usuario",
-                "isLoggedIn",
-                "rol",
-                "authToken",
-                "userId",
-            ]);
+            await endSession();
         } catch (error) {
             console.error("Error limpiando sesión:", error);
         } finally {

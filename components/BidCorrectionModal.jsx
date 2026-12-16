@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { View, Text, Alert, StyleSheet } from "react-native";
 import { Modal, Button, TextInput } from "react-native-paper";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import axios from "axios";
 import { apiBaseUrl } from "../config/env";
+import { authFetch } from "../services/authSession";
 
 export default function BidCorrectionModal({
   visible,
@@ -57,24 +56,31 @@ export default function BidCorrectionModal({
         return;
       }
 
-      const token = await AsyncStorage.getItem("authToken");
-      await axios.put(
+      const response = await authFetch(
         `${apiBaseUrl}/contador/corregir/pujaid/${id}/remateid/${remateId}/loteid/${loteId}`,
-        { nuevoValor: Math.round(numericValue) },
         {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ nuevoValor: Math.round(numericValue) }),
         }
       );
+      if (!response.ok) {
+        let message = "Ocurrió un error al corregir la puja";
+        try {
+          const data = await response.json();
+          message = data?.error || data?.message || message;
+        } catch {
+          /* el cuerpo no era JSON */
+        }
+        throw new Error(message);
+      }
 
       onCorrect?.();
       onDismiss();
 
     } catch (error) {
       console.error("Error al corregir la puja:", error);
-      const msg =
-        error?.response?.data?.error ||
-        error?.response?.data?.message ||
-        "Ocurrió un error al corregir la puja";
+      const msg = error?.message || "Ocurrió un error al corregir la puja";
       Alert.alert("Error", typeof msg === "string" ? msg : "Ocurrió un error al corregir la puja");
     }
   };

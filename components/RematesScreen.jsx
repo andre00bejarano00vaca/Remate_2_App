@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { apiBaseUrl } from "../config/env";
 import { View, FlatList, ActivityIndicator, StyleSheet } from "react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { authFetch } from "../services/authSession";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CardRemate from "./CardRemate";
 
@@ -15,16 +15,7 @@ export default function RematesScreen() {
   useEffect(() => {
     const fetchRemates = async () => {
       try {
-        const token = await AsyncStorage.getItem("authToken");
-
-        const res = await fetch(
-          `${apiBaseUrl}/api/remates`,
-          {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-        );
+        const res = await authFetch(`${apiBaseUrl}/api/remates`);
         const data = await res.json();
         console.log("REMATES INFORME:", data);
         setRemates(data);

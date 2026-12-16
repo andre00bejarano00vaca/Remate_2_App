@@ -1,6 +1,6 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiBaseUrl } from "../config/env";
 import { generarContratoLote } from "../components/generarContratoLote";
+import { authFetch } from "./authSession";
 
 /**
  * Obtiene la puja ganadora del lote y genera el PDF del contrato.
@@ -11,12 +11,8 @@ export async function generarContratoParaLote(remateId, loteId) {
     throw new Error("Faltan remate o lote para el contrato");
   }
 
-  const token = await AsyncStorage.getItem("authToken");
-  const res = await fetch(
-    `${apiBaseUrl}/api/pujas/contrato/${remateId}/${loteId}`,
-    {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    }
+  const res = await authFetch(
+    `${apiBaseUrl}/api/pujas/contrato/${remateId}/${loteId}`
   );
 
   if (res.status === 404) {

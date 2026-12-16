@@ -4,8 +4,7 @@ import { View, ActivityIndicator, Alert } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiBaseUrl } from "../config/env";
 import { setupPushForUser } from "../services/pushNotifications";
-
-const SESSION_KEYS = ["authToken", "isLoggedIn", "usuario", "rol", "userId"];
+import { authFetch, endSession, refreshSession } from "../services/authSession";
 
 /**
  * Solo restaura sesión si hay JWT válido.
@@ -17,21 +16,23 @@ export default function VerifyUserScreen({ navigation }) {
   useEffect(() => {
     const verifyUser = async () => {
       try {
-        const token = await AsyncStorage.getItem("authToken");
-
+        let token = await AsyncStorage.getItem("authToken");
         if (!token) {
-          await AsyncStorage.multiRemove(SESSION_KEYS);
-          navigation.replace("Login");
-          return;
+          const renewed = await refreshSession();
+          if (!renewed) {
+            await endSession();
+            navigation.replace("Login");
+            return;
+          }
+          token = await AsyncStorage.getItem("authToken");
         }
 
-        const response = await fetch(`${apiBaseUrl}/api/usuarios/me`, {
+        const response = await authFetch(`${apiBaseUrl}/api/usuarios/me`, {
           method: "GET",
-          headers: { Authorization: `Bearer ${token}` },
         });
 
         if (response.status === 401) {
-          await AsyncStorage.multiRemove(SESSION_KEYS);
+          await endSession();
           navigation.replace("Login");
           return;
         }
@@ -56,7 +57,7 @@ export default function VerifyUserScreen({ navigation }) {
         }
 
         // Token sin aprobación: limpiar y pedir login cuando lo aprueben
-        await AsyncStorage.multiRemove(SESSION_KEYS);
+        await endSession();
         Alert.alert(
           "Aprobación requerida",
           "Tu cuenta debe ser aprobada por un administrador antes de ingresar. Cuando te aprueben, inicia sesión con tus datos."

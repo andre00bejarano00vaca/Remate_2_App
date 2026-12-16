@@ -13,8 +13,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CattleColors, CattleShadows } from "../styles/colors";
 import { apiBaseUrl } from "../config/env";
 import { setupPushForUser } from "../services/pushNotifications";
+import { saveAuthTokens } from "../services/authSession";
 
-const SESSION_KEYS = ["authToken", "usuario", "isLoggedIn", "rol", "userId"];
+const SESSION_KEYS = ["authToken", "usuario", "isLoggedIn", "rol", "userId", "refreshToken"];
 
 const showPendingApprovalAlert = (onOk) => {
   Alert.alert(
@@ -88,7 +89,7 @@ export default function LoginScreen({ navigation }) {
         return;
       }
 
-      await AsyncStorage.setItem("authToken", data.token);
+      await saveAuthTokens(data);
       await AsyncStorage.setItem("usuario", data.username);
       await AsyncStorage.setItem("rol", String(data.rolId));
       if (data.rol) {

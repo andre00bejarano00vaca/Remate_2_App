@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { apiBaseUrl } from "../config/env";
 import { Button, View } from "react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { authFetch } from "../services/authSession";
 import { generarReporteRemate } from "./generarReporteRemate";
 
 export default function ReporteScreen({remateId, remateName}) {
@@ -13,14 +13,8 @@ export default function ReporteScreen({remateId, remateName}) {
     const fetchData = async () => {
       try {
         console.log("remate id: " , remateId)
-        const token = await AsyncStorage.getItem("authToken");
-        const res = await fetch(
-          `${apiBaseUrl}/api/pujas/informe/npujas/${remateId}`,
-          {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
+        const res = await authFetch(
+          `${apiBaseUrl}/api/pujas/informe/npujas/${remateId}`
         );
         const data = await res.json();
         console.log("Datos recibidos del backend:", data);

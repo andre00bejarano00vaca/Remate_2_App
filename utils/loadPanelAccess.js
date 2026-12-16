@@ -14,11 +14,4 @@ export async function loadPanelAccess() {
   return { rolId, rolName, canAccess };
 }
 
-export const SESSION_KEYS = [
-  "usuario",
-  "isLoggedIn",
-  "rol",
-  "rolName",
-  "authToken",
-  "userId",
-];
+export { SESSION_KEYS } from "../services/authSession";

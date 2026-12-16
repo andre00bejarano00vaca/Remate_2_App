@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiBaseUrl } from "../config/env";
+import { authFetch } from "../services/authSession";
 
 /** Resuelve el userId numérico (cache AsyncStorage o /api/usuarios/id/{username}). */
 export async function resolveUserId() {
@@ -7,12 +8,9 @@ export async function resolveUserId() {
   if (stored) return Number(stored);
 
   const username = await AsyncStorage.getItem("usuario");
-  const token = await AsyncStorage.getItem("authToken");
-  if (!username || !token) return null;
+  if (!username) return null;
 
-  const res = await fetch(`${apiBaseUrl}/api/usuarios/id/${username}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  const res = await authFetch(`${apiBaseUrl}/api/usuarios/id/${username}`);
   if (!res.ok) return null;
   const data = await res.json();
   const id = data?.id ?? data;
