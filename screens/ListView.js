@@ -71,7 +71,7 @@ export default function ListView({ navigation }) {
                         <Image
                             source={require("../assets/logo.png")}
                             style={styles.logoImage}
-                            accessibilityLabel="FERCOGAN Eventos Élite Prelance"
+                            accessibilityLabel="Remates San Ramón — FEGASARAM"
                         />
                         <Title style={styles.headerTitle}>CATÁLOGO GANADERO</Title>
                     </View>

@@ -244,7 +244,7 @@ export default function LoginScreen({ navigation }) {
           <Image
             source={require("../assets/logo-login.png")}
             style={styles.logoImage}
-            accessibilityLabel="FERCOGAN Eventos Élite Prelance"
+            accessibilityLabel="Remates San Ramón — FEGASARAM"
           />
         </View>
 
@@ -402,16 +402,16 @@ const styles = StyleSheet.create({
   logoContainer: {
     alignItems: "center",
     marginBottom: 28,
-    backgroundColor: CattleColors.primary,
+    backgroundColor: "#000000",
     borderRadius: 16,
-    paddingVertical: 12,
+    paddingVertical: 8,
     paddingHorizontal: 8,
     overflow: "hidden",
   },
   logoImage: {
     width: "100%",
-    maxWidth: 340,
-    height: 200,
+    maxWidth: 280,
+    height: 220,
     resizeMode: "contain",
   },
   loginCard: {

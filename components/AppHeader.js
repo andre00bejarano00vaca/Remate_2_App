@@ -20,7 +20,7 @@ export default function AppHeader({ title, onMenu, onLogout }) {
           <Image
             source={require("../assets/header.png")}
             style={styles.logo}
-            accessibilityLabel="FERCOGAN Eventos Élite Prelance"
+            accessibilityLabel="Remates San Ramón — FEGASARAM"
           />
           {title ? (
             <Text style={styles.title} numberOfLines={1}>
@@ -43,7 +43,7 @@ export default function AppHeader({ title, onMenu, onLogout }) {
 
 const styles = StyleSheet.create({
   safeArea: {
-    backgroundColor: CattleColors.primary,
+    backgroundColor: "#000000",
   },
   container: {
     flexDirection: "row",
@@ -51,7 +51,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingTop: 4,
     paddingBottom: 6,
-    backgroundColor: CattleColors.primary,
+    backgroundColor: "#000000",
   },
   center: {
     flex: 1,
@@ -60,8 +60,8 @@ const styles = StyleSheet.create({
   },
   logo: {
     width: "100%",
-    maxWidth: 340,
-    height: 52,
+    maxWidth: 220,
+    height: 56,
     resizeMode: "contain",
   },
   title: {

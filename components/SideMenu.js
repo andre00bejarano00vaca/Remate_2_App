@@ -56,7 +56,7 @@ export default function SideMenu({
                 <Image
                   source={require("../assets/header.png")}
                   style={styles.brandLogo}
-                  accessibilityLabel="FERCOGAN Eventos Élite Prelance"
+                  accessibilityLabel="Remates San Ramón — FEGASARAM"
                 />
                 <IconButton icon="close" size={20} onPress={onClose} iconColor={CattleColors.white} />
               </View>
@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
     ...CattleShadows.card,
   },
   header: {
-    backgroundColor: CattleColors.primary,
+    backgroundColor: "#000000",
     borderRadius: 10,
     paddingVertical: 8,
     paddingHorizontal: 4,
