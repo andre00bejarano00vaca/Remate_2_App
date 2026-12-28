@@ -1,22 +1,46 @@
 import { AppState, Platform, Alert } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Device from "expo-device";
-import * as Notifications from "expo-notifications";
 import Constants from "expo-constants";
+import { isRunningInExpoGo } from "expo";
 import apiClient from "../../api/apiClient";
 
 const TOKEN_KEY = "expoPushToken";
 const ANDROID_CHANNEL_ID = "pujas";
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-    shouldShowBanner: true,
-    shouldShowList: true,
-  }),
-});
+/**
+ * Expo Go (SDK 53+) ya no incluye push remotas y revienta al importar
+ * expo-notifications. En el emulador / Expo Go se omite; en un development
+ * build se carga normal.
+ */
+const isExpoGo = isRunningInExpoGo();
+
+function loadNotifications() {
+  if (isExpoGo) {
+    console.log("[PUSH] Expo Go: notificaciones push desactivadas");
+    return null;
+  }
+  try {
+    return require("expo-notifications");
+  } catch (error) {
+    console.log("[PUSH] expo-notifications no disponible:", error?.message || error);
+    return null;
+  }
+}
+
+const Notifications = loadNotifications();
+
+if (Notifications) {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowAlert: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+      shouldShowBanner: true,
+      shouldShowList: true,
+    }),
+  });
+}
 
 function getExpoProjectId() {
   return (
@@ -27,7 +51,7 @@ function getExpoProjectId() {
 }
 
 async function ensureAndroidChannel() {
-  if (Platform.OS !== "android") return;
+  if (!Notifications || Platform.OS !== "android") return;
   await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL_ID, {
     name: "Pujas del prelance",
     importance: Notifications.AndroidImportance.HIGH,
@@ -41,6 +65,7 @@ async function ensureAndroidChannel() {
  * iOS queda pendiente (APNs).
  */
 export async function registerForPushNotificationsAsync() {
+  if (!Notifications) return null;
   if (Platform.OS === "ios") {
     console.log("[PUSH] iOS pendiente (APNs no configurado)");
     return null;
@@ -139,6 +164,7 @@ export async function setupPushForUser(userId) {
 }
 
 export async function presentLocalNotification({ title, body, data }) {
+  if (!Notifications) return;
   await ensureAndroidChannel();
   await Notifications.scheduleNotificationAsync({
     content: {
@@ -169,6 +195,7 @@ export async function notifyUser({ title, body, data, forceAlert }) {
 }
 
 export function addNotificationListeners({ onReceive, onResponse } = {}) {
+  if (!Notifications) return () => {};
   const received = Notifications.addNotificationReceivedListener((notification) => {
     onReceive?.(notification);
   });

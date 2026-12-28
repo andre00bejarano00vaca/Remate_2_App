@@ -19,17 +19,39 @@ export function isJefeRolName(rolName) {
   return n === "JEFE_DE_CORRALES" || n.includes("JEFE_DE_CORRAL");
 }
 
+export function isAdminCabanaRolName(rolName) {
+  const n = normalizeRolName(rolName);
+  return (
+    n === "ADMINISTRADOR_DE_CABANA" ||
+    n === "ADMIN_CABANA" ||
+    n === "ADMINISTRADOR_CABANA"
+  );
+}
+
+export function isAyudanteCabanaRolName(rolName) {
+  const n = normalizeRolName(rolName);
+  return n === "AYUDANTE_DE_CABANA" || n === "AYUDANTE_CABANA";
+}
+
+export function isPersonalCabanaRolName(rolName) {
+  return isAdminCabanaRolName(rolName) || isAyudanteCabanaRolName(rolName);
+}
+
 export function rolePriority(rol) {
   const name = normalizeRolName(rol?.name ?? rol);
   if (name === "SUPER_USUARIO") return 4;
   if (name === "ADMIN") return 3;
   if (name === "COLABORADOR") return 2;
-  if (isJefeRolName(name)) return 1.5;
+  if (isJefeRolName(name) || isPersonalCabanaRolName(name)) return 1.5;
   return 1; // CLIENTE / CABAÑERO / otros
 }
 
 export function canOpenAdminPanel({ rolId, rolName } = {}) {
-  return isStaffRolId(rolId) || isJefeRolName(rolName);
+  return (
+    isStaffRolId(rolId) ||
+    isJefeRolName(rolName) ||
+    isPersonalCabanaRolName(rolName)
+  );
 }
 
 export function etiquetaUsuario(u) {

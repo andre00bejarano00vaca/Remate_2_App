@@ -67,6 +67,8 @@ import RemateStageStepper, {
 } from "../components/RemateStageStepper";
 import {
   isJefeRolName,
+  isAdminCabanaRolName,
+  isPersonalCabanaRolName,
   isStaffRolId,
   normalizeRolName,
   rolePriority,
@@ -127,6 +129,8 @@ export default function AdminPanelScreen({ navigation }) {
   const [menuVisible, setMenuVisible] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isJefe, setIsJefe] = useState(false);
+  const [isAdminCabana, setIsAdminCabana] = useState(false);
+  const [isPersonalCabana, setIsPersonalCabana] = useState(false);
   const [rolName, setRolName] = useState(null);
   const [roleOptions, setRoleOptions] = useState([
     { id: 1, name: "CLIENTE" },
@@ -318,30 +322,40 @@ export default function AdminPanelScreen({ navigation }) {
         setRolName(storedName);
         if (!stored) {
           setCurrentRolId(null);
-          setIsAdmin(false);
-          setIsJefe(false);
-          return;
-        }
-        const asNumber = parseInt(stored, 10);
-        if (Number.isNaN(asNumber)) {
-          setCurrentRolId(null);
-          setIsAdmin(false);
-          setIsJefe(false);
-          return;
-        }
-        setCurrentRolId(asNumber);
-        const staff = isStaffRolId(asNumber);
-        const jefe = isJefeRolName(storedName);
-        setIsAdmin(staff);
-        setIsJefe(jefe && !staff);
-        if (jefe && !staff) {
-          setActiveTab("lotes");
-        }
+        setIsAdmin(false);
+        setIsJefe(false);
+        setIsAdminCabana(false);
+        setIsPersonalCabana(false);
+        return;
+      }
+      const asNumber = parseInt(stored, 10);
+      if (Number.isNaN(asNumber)) {
+        setCurrentRolId(null);
+        setIsAdmin(false);
+        setIsJefe(false);
+        setIsAdminCabana(false);
+        setIsPersonalCabana(false);
+        return;
+      }
+      setCurrentRolId(asNumber);
+      const staff = isStaffRolId(asNumber);
+      const jefe = isJefeRolName(storedName);
+      const adminCabana = isAdminCabanaRolName(storedName);
+      const personalCabana = isPersonalCabanaRolName(storedName);
+      setIsAdmin(staff);
+      setIsJefe(jefe && !staff);
+      setIsAdminCabana(adminCabana && !staff);
+      setIsPersonalCabana(personalCabana && !staff);
+      if ((jefe || personalCabana) && !staff) {
+        setActiveTab("lotes");
+      }
       } catch (error) {
         console.error("Error leyendo rol actual:", error);
         setCurrentRolId(null);
         setIsAdmin(false);
         setIsJefe(false);
+        setIsAdminCabana(false);
+        setIsPersonalCabana(false);
       }
     };
     loadCurrentRole();
@@ -1518,7 +1532,15 @@ export default function AdminPanelScreen({ navigation }) {
   return (
     <View style={styles.container}>
         <AppHeader
-          title="PANEL ADMINISTRADOR"
+          title={
+            isJefe
+              ? "Panel jefe de corrales"
+              : isAdminCabana
+                ? "Panel administrador de cabaña"
+                : isPersonalCabana
+                  ? "Panel ayudante de cabaña"
+                  : "Panel administrador"
+          }
           onMenu={() => setMenuVisible(true)}
           onLogout={async () => {
             try {
@@ -1531,17 +1553,14 @@ export default function AdminPanelScreen({ navigation }) {
             }
           }}
         />
-        <Title style={styles.title}>
-          {isJefe ? "PANEL JEFE DE CORRALES" : "PANEL ADMINISTADOR"}
-        </Title>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsContainer} contentContainerStyle={styles.tabsContent}>
-          {!isJefe && renderTabButton('usuarios', 'Usuarios', 'account')}
-          {!isJefe && renderTabButton('remates', 'Prelances', 'calendar')}
+          {isAdmin && renderTabButton('usuarios', 'Usuarios', 'account')}
+          {(isAdmin || isAdminCabana) && renderTabButton('remates', 'Prelances', 'calendar')}
           {renderTabButton('lotes', 'Lotes', 'cow')}
-          {!isJefe && renderTabButton('cabanas', 'Cabañas', 'home')}
-          {!isJefe && renderTabButton('pujas', 'Pujas', 'gavel')}
-          {!isJefe && renderTabButton('reportes', 'Reportes', 'chart-line')}
-          {!isJefe && (
+          {isAdmin && renderTabButton('cabanas', 'Cabañas', 'home')}
+          {isAdmin && renderTabButton('pujas', 'Pujas', 'gavel')}
+          {isAdmin && renderTabButton('reportes', 'Reportes', 'chart-line')}
+          {isAdmin && (
             <Button
               mode="outlined"
               icon="clipboard-text-clock"
@@ -1555,12 +1574,12 @@ export default function AdminPanelScreen({ navigation }) {
         </ScrollView>
 
         <View style={styles.contentContainer}>
-          {!isJefe && activeTab === 'usuarios' && renderUsersTab()}
-          {!isJefe && activeTab === 'remates' && renderAuctionsTab()}
+          {isAdmin && activeTab === 'usuarios' && renderUsersTab()}
+          {(isAdmin || isAdminCabana) && activeTab === 'remates' && renderAuctionsTab()}
           {activeTab === 'lotes' && renderLotsTab()}
-          {!isJefe && activeTab === 'cabanas' && renderCabanasTab()}
-          {!isJefe && activeTab === 'pujas' && renderBidsTab()}
-          {!isJefe && activeTab === 'reportes' && renderReportsTab()}
+          {isAdmin && activeTab === 'cabanas' && renderCabanasTab()}
+          {isAdmin && activeTab === 'pujas' && renderBidsTab()}
+          {isAdmin && activeTab === 'reportes' && renderReportsTab()}
 
         </View>
 
@@ -2389,7 +2408,7 @@ export default function AdminPanelScreen({ navigation }) {
           visible={menuVisible}
           onClose={() => setMenuVisible(false)}
           navigation={navigation}
-          isAdmin={isAdmin || isJefe}
+          isAdmin={isAdmin || isJefe || isPersonalCabana}
         />
         {loading && (
           <View style={styles.loadingOverlay}>

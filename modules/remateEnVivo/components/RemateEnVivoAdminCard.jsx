@@ -234,12 +234,12 @@ export default function RemateEnVivoAdminCard({ remate, onUpdated }) {
           </Text>
           <View style={styles.chips}>
             {activo && (
-              <Chip compact style={styles.chipOn}>
+              <Chip compact style={styles.chipOn} textStyle={styles.chipText}>
                 En pantalla
               </Chip>
             )}
             {cerrado && (
-              <Chip compact style={styles.chipOff}>
+              <Chip compact style={styles.chipOff} textStyle={styles.chipText}>
                 Cerrado
               </Chip>
             )}
@@ -464,8 +464,12 @@ export default function RemateEnVivoAdminCard({ remate, onUpdated }) {
                   compact
                   selected={filter === f.key}
                   onPress={() => setFilter(f.key)}
-                  style={styles.filterChip}
-                  showSelectedOverlay
+                  style={[
+                    styles.filterChip,
+                    filter === f.key && styles.filterChipOn,
+                  ]}
+                  textStyle={filter === f.key ? styles.chipText : undefined}
+                  showSelectedOverlay={false}
                 >
                   {f.label}
                 </Chip>
@@ -645,7 +649,9 @@ const styles = StyleSheet.create({
   },
   lotName: { fontWeight: "600", fontSize: 13 },
   chips: { flexDirection: "row", gap: 6, marginTop: 4 },
-  chipOn: { backgroundColor: "#C8E6C9" },
-  chipOff: { backgroundColor: "#FFCDD2" },
+  chipOn: { backgroundColor: "#047857" },
+  chipOff: { backgroundColor: "#4B5563" },
+  chipText: { color: "#FFFFFF", fontWeight: "700" },
+  filterChipOn: { backgroundColor: "#1F7A54" },
   actions: { alignItems: "flex-end", gap: 2 },
 });

@@ -401,12 +401,8 @@ const styles = StyleSheet.create({
   },
   logoContainer: {
     alignItems: "center",
-    marginBottom: 28,
-    backgroundColor: "#000000",
-    borderRadius: 16,
-    paddingVertical: 8,
-    paddingHorizontal: 8,
-    overflow: "hidden",
+    marginBottom: 20,
+    backgroundColor: "transparent",
   },
   logoImage: {
     width: "100%",

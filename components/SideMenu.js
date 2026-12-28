@@ -5,7 +5,7 @@ import { IconButton, Icon, Text, Divider } from "react-native-paper";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { endSession } from "../services/authSession";
 import { CattleColors, CattleShadows } from "../styles/colors";
-import { isStaffRolId } from "../utils/roles";
+import { canOpenAdminPanel, isStaffRolId } from "../utils/roles";
 
 export default function SideMenu({
   visible,
@@ -15,19 +15,31 @@ export default function SideMenu({
   remate,
 }) {
   const [isStaff, setIsStaff] = useState(false);
+  const [puedePanel, setPuedePanel] = useState(Boolean(isAdmin));
 
   useEffect(() => {
     if (!visible) return;
     let cancelled = false;
     (async () => {
-      const rol = await AsyncStorage.getItem("rol");
+      const [rol, rolName] = await AsyncStorage.multiGet(["rol", "rolName"]).then(
+        (pairs) => pairs.map(([, v]) => v)
+      );
       const rolId = rol != null && rol !== "" ? Number(rol) : null;
-      if (!cancelled) setIsStaff(isStaffRolId(rolId));
+      if (!cancelled) {
+        setIsStaff(isStaffRolId(rolId));
+        setPuedePanel(
+          Boolean(isAdmin) ||
+            canOpenAdminPanel({
+              rolId: Number.isFinite(rolId) ? rolId : null,
+              rolName,
+            })
+        );
+      }
     })();
     return () => {
       cancelled = true;
     };
-  }, [visible]);
+  }, [visible, isAdmin]);
 
   const navigateTo = (name, params) => {
     onClose?.();
@@ -54,11 +66,11 @@ export default function SideMenu({
             <View style={styles.header}>
               <View style={styles.brandRow}>
                 <Image
-                  source={require("../assets/header.png")}
+                  source={require("../assets/logo.png")}
                   style={styles.brandLogo}
                   accessibilityLabel="Remates San Ramón — FEGASARAM"
                 />
-                <IconButton icon="close" size={20} onPress={onClose} iconColor={CattleColors.white} />
+                <IconButton icon="close" size={22} onPress={onClose} iconColor={CattleColors.primary} />
               </View>
             </View>
             <Divider style={styles.divider} />
@@ -105,7 +117,7 @@ export default function SideMenu({
               </TouchableOpacity>
             )}
 
-            {isAdmin && (
+            {puedePanel && (
               <TouchableOpacity
                 style={styles.item}
                 onPress={() => navigateTo("AdminPanel")}
@@ -182,20 +194,20 @@ const styles = StyleSheet.create({
     ...CattleShadows.card,
   },
   header: {
-    backgroundColor: "#000000",
-    borderRadius: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 4,
+    backgroundColor: "transparent",
+    paddingVertical: 4,
+    paddingHorizontal: 0,
     marginBottom: 4,
   },
   brandRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 4,
   },
   brandLogo: {
     flex: 1,
-    height: 56,
+    height: 88,
     resizeMode: "contain",
   },
   divider: {

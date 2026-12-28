@@ -16,8 +16,9 @@ export const cattlePaperColors = {
 
   secondary: CattleColors.secondary,
   onSecondary: CattleColors.white,
-  secondaryContainer: "#E2EFE8",
-  onSecondaryContainer: CattleColors.secondary,
+  // Chips y segmentos seleccionados: verde sólido + blanco (mismo criterio que el panel).
+  secondaryContainer: "#1F7A54",
+  onSecondaryContainer: CattleColors.white,
 
   // Antes era el “morado MD3”; lo pasamos a verde info
   tertiary: CattleColors.info,

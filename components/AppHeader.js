@@ -7,18 +7,18 @@ import { CattleColors } from "../styles/colors";
 export default function AppHeader({ title, onMenu, onLogout }) {
   return (
     <SafeAreaView edges={["top"]} style={styles.safeArea}>
-      <View style={styles.container}>
+      <View style={styles.bar}>
         <IconButton
           icon="menu"
-          size={22}
-          iconColor={CattleColors.white}
+          size={24}
+          iconColor={CattleColors.primary}
           onPress={onMenu}
           style={styles.iconButton}
           accessibilityLabel="Abrir menú"
         />
         <View style={styles.center}>
           <Image
-            source={require("../assets/header.png")}
+            source={require("../assets/logo.png")}
             style={styles.logo}
             accessibilityLabel="Remates San Ramón — FEGASARAM"
           />
@@ -30,8 +30,8 @@ export default function AppHeader({ title, onMenu, onLogout }) {
         </View>
         <IconButton
           icon="logout"
-          size={20}
-          iconColor={CattleColors.white}
+          size={22}
+          iconColor={CattleColors.primary}
           onPress={onLogout}
           style={styles.iconButton}
           accessibilityLabel="Cerrar sesión"
@@ -43,15 +43,17 @@ export default function AppHeader({ title, onMenu, onLogout }) {
 
 const styles = StyleSheet.create({
   safeArea: {
-    backgroundColor: "#000000",
+    backgroundColor: CattleColors.white,
   },
-  container: {
+  bar: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 8,
-    paddingTop: 4,
+    paddingHorizontal: 4,
+    paddingTop: 2,
     paddingBottom: 6,
-    backgroundColor: "#000000",
+    backgroundColor: CattleColors.white,
+    borderBottomWidth: 1,
+    borderBottomColor: CattleColors.mediumLightGray,
   },
   center: {
     flex: 1,
@@ -60,15 +62,15 @@ const styles = StyleSheet.create({
   },
   logo: {
     width: "100%",
-    maxWidth: 220,
-    height: 56,
+    maxWidth: 110,
+    height: 52,
     resizeMode: "contain",
   },
   title: {
-    marginTop: 2,
-    fontSize: 20,
-    fontWeight: "700",
-    color: CattleColors.accent,
+    marginTop: 1,
+    fontSize: 13,
+    fontWeight: "600",
+    color: CattleColors.primary,
     textAlign: "center",
   },
   iconButton: {
