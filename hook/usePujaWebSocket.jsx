@@ -9,9 +9,9 @@ export function parseContadorMessage(raw) {
     const text = String(raw).trim();
     if (!text) return null;
 
-    if (/^-?\d+$/.test(text)) {
+    if (/^-?\d+([.,]\d+)?$/.test(text)) {
         return {
-            valor: parseInt(text, 10),
+            valor: Number(text.replace(",", ".")),
             usuarioIdLider: null,
             hasLiderField: false,
             incrementoSiguiente: null,

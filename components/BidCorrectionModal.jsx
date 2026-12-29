@@ -46,7 +46,8 @@ export default function BidCorrectionModal({
         return;
       }
 
-      const numericValue = Number(newValue);
+      const normalizado = String(newValue).trim().replace(",", ".");
+      const numericValue = Number(normalizado);
 
       if (!newValue || isNaN(numericValue) || numericValue <= 0) {
         Alert.alert(
@@ -61,7 +62,7 @@ export default function BidCorrectionModal({
         {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ nuevoValor: Math.round(numericValue) }),
+          body: JSON.stringify({ nuevoValor: Math.round(numericValue * 100) / 100 }),
         }
       );
       if (!response.ok) {
@@ -99,7 +100,7 @@ export default function BidCorrectionModal({
       <TextInput
         mode="outlined"
         label="Nuevo valor de la puja"
-        keyboardType="numeric"
+        keyboardType="decimal-pad"
         value={newValue}
         onChangeText={setNewValue}
         style={styles.input}

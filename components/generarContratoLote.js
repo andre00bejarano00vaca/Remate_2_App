@@ -1,7 +1,6 @@
 import * as Print from "expo-print";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
-import { formulaTotalDesdePuja, totalDesdeContador } from "../utils/modoVenta";
 
 const escapeHtml = (value) =>
   String(value ?? "")
@@ -10,29 +9,33 @@ const escapeHtml = (value) =>
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 
-const formatearFecha = (fecha) => {
-  if (!fecha) return "—";
+const texto = (value) => {
+  if (value == null) return "";
+  return escapeHtml(String(value).trim());
+};
+
+const monto = (value) => {
+  if (value == null || Number.isNaN(Number(value))) return "";
+  return Number(value).toLocaleString("es-BO", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+};
+
+const fechaLarga = (fecha) => {
+  if (!fecha) return "";
   const date = new Date(fecha);
-  if (!Number.isNaN(date.getTime())) {
-    return date.toLocaleString("es-BO", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: false,
-    });
-  }
-  const [dia, hora] = String(fecha).split("T");
-  if (!dia) return String(fecha);
-  const [y, m, d] = dia.split("-");
-  const horaCorta = (hora || "").slice(0, 8);
-  return horaCorta ? `${d}/${m}/${y} ${horaCorta}` : `${d}/${m}/${y}`;
+  if (Number.isNaN(date.getTime())) return String(fecha);
+  return date.toLocaleDateString("es-BO", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 };
 
 const formatearFechaCorta = (fecha) => {
-  if (!fecha) return "—";
+  if (!fecha) return "";
   const raw = String(fecha);
   const dia = raw.includes("T") ? raw.split("T")[0] : raw.slice(0, 10);
   const [y, m, d] = dia.split("-");
@@ -47,167 +50,101 @@ const safeFilePart = (value) =>
     .replace(/_+/g, "_")
     .slice(0, 40) || "X";
 
-/**
- * Contrato por lote (A4, Arial 11).
- * El monto es el total en Bs (al peso y por bulto se calculan).
- * El texto legal se reemplaza cuando la empresa entregue el borrador definitivo.
- */
-export async function generarContratoLote(pujaGanadora) {
-  if (!pujaGanadora?.lote) {
-    throw new Error("No hay datos del lote para el contrato");
+const CLAUSULAS = [
+  "Confirmo la Oferta de compra de o los animales antes descritos y cuyos datos constan en este contrato de venta, que tiene carácter irrevocable e irretractable y me declaro fiel depositario de los mismos, hasta el pago total al precio estipulado en el presente contrato. Para efecto de los riesgos de custodia del ganado en las 24 horas siguientes de la subasta.",
+  "Los animales descritos en el presente Contrato quedan en depósito del comprador, bajo su exclusiva cuenta y riesgo desde el momento en que es beneficiado con la adjudicación es decir, una vez bajado el martillo.",
+  "Conforme los Reglamentos del Remate, el comprador y/o adjudicatario, por intermedio del presente contrato, reafirma su obligación de pagar el total de la suma comprendida al contado en un plazo de 24 horas.",
+  "El comprador declara su conformidad con el pago de la comisión en favor de ASOGEP, que alcanza al 3% (Tres por ciento) sobre el precio de venta.",
+  "Para los efectos del riesgo de la custodia el ganado en las 24 horas siguientes a la subasta, el comprador se hace responsable de la totalidad de los riesgos y daños que puedan sucederse debido a cualquier causa, salvo aquellos que sean imputables a la culpa o dolo del vendedor. Por tanto, en aquellos acontecimientos que no exista al menos culpa del vendedor, como las catástrofes naturales y otros, los eventuales daños son de cuenta y riesgo del comprador y no le será resarcidos. Tampoco el subastador se hace responsable de las enfermedades que no les sean imputables por dolo o culpa.",
+  "El arreglo de cuentas o cancelación deberá ser realizada hasta 48 horas después del remate.",
+  "El incumplimiento del presente contrato dará lugar a las acciones civiles y penales correspondientes, siendo este documento prueba preconstituida por la vía coactiva. De igual manera, cualquier gravamen que pretenda instruir el comprador sin haberse perfeccionado la compra-venta, se adecuará a las previsiones del Código Penal.",
+  "El subastador actúa en calidad de mandatario del propietario del ganado subastado, siendo depositario del valor de la venta.",
+  "En prueba y señal de aceptación y conformidad, es suscrito el presente por ambas partes.",
+];
+
+/** Contrato de venta FEGASARAM, A4. Recibe el JSON de /api/contratos. */
+export async function generarContratoLote(contrato) {
+  if (!contrato?.lote || !contrato?.comprador) {
+    throw new Error("No hay datos del contrato para este lote");
   }
-  if (!pujaGanadora?.usuario) {
-    throw new Error("No hay ganador registrado para este lote");
-  }
 
-  const remate = pujaGanadora.lote.remate || {};
-  const lote = pujaGanadora.lote;
-  const usuario = pujaGanadora.usuario;
-  const cabanaVendedor = lote.cabana || remate.cabana || {};
+  const lote = contrato.lote;
+  const comprador = contrato.comprador;
+  const numLote = lote.numLote || String(lote.id ?? "");
+  const cantidad = lote.cantidad ?? lote.cantidadTexto ?? "";
+  const unidad = lote.unidad || "Bs";
+  const remateNombre = contrato.remateNombre || "Remate";
 
-  const remateNombre = remate.nombre || "Remate";
-  const remateFecha = formatearFechaCorta(remate.fecha);
-  const numLote =
-    lote.numLote != null && String(lote.numLote).trim() !== ""
-      ? String(lote.numLote)
-      : String(lote.id);
-  const loteNombre = lote.nombre || "Sin nombre";
-  const raza = lote.raza || "—";
-  const ganadorNombre = usuario.nombre || "—";
-  const ganadorCi = usuario.ci != null ? String(usuario.ci) : "—";
-  const ganadorTel = usuario.celular != null ? String(usuario.celular) : "—";
-  const contador = Number(pujaGanadora.monto);
-  const total = totalDesdeContador(contador, lote);
-  const montoMostrar = total != null ? total : contador;
-  const montoTxt = Number.isFinite(montoMostrar)
-    ? montoMostrar.toLocaleString("es-BO", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      })
-    : "—";
-  const formula = formulaTotalDesdePuja(contador, lote);
-  const detallePuja =
-    formula && total != null && total !== contador
-      ? `<p class="dato"><span class="label">Detalle de la puja:</span> ${escapeHtml(formula)}</p>`
-      : "";
-  const fechaPuja = formatearFecha(pujaGanadora.fecha);
-  const vendedorNombre = cabanaVendedor.nombre || "—";
-  const vendedorTel =
-    cabanaVendedor.telefono != null ? String(cabanaVendedor.telefono) : "—";
-
-  const html = `
-<!DOCTYPE html>
+  const html = `<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <title>Contrato ${escapeHtml(remateNombre)} Lote ${escapeHtml(numLote)}</title>
+  <title>Contrato de venta FEGASARAM lote ${escapeHtml(numLote)}</title>
   <style>
-    @page { size: A4; margin: 12mm; }
+    @page { size: A4; margin: 10mm; }
     * { box-sizing: border-box; }
-    html, body { background: #fff; }
-    body {
-      font-family: Arial, Helvetica, sans-serif;
-      font-size: 11pt;
-      color: #000;
-      line-height: 1.35;
-      margin: 0;
-      padding: 0;
-    }
-    .sheet {
-      border: 1.5pt solid #000;
-      padding: 14pt 16pt;
-    }
-    h1 {
-      text-align: center;
-      font-size: 13pt;
-      margin: 0 0 10pt;
-      text-transform: uppercase;
-      letter-spacing: 0.5pt;
-    }
-    h2 {
-      font-size: 11pt;
-      margin: 12pt 0 6pt;
-      border-bottom: 0.5pt solid #000;
-      padding-bottom: 2pt;
-    }
-    p { margin: 0 0 6pt; text-align: justify; }
-    .meta { margin-bottom: 8pt; }
-    .meta p { margin: 0 0 3pt; }
-    .dato { margin: 0 0 2pt; }
-    .label { font-weight: bold; }
-    .clausula { margin-bottom: 7pt; }
-    .firmas {
-      margin-top: 22pt;
-      display: table;
-      width: 100%;
-    }
-    .firma {
-      display: table-cell;
-      width: 50%;
-      text-align: center;
-      vertical-align: bottom;
-      padding: 0 8pt;
-      height: 70pt;
-    }
-    .firma-linea {
-      border-top: 0.75pt solid #000;
-      margin-top: 48pt;
-      padding-top: 4pt;
-      font-size: 10pt;
-    }
-    .nota {
-      margin-top: 14pt;
-      font-size: 9pt;
-      color: #333;
-      font-style: italic;
-    }
+    body { font-family: Arial, Helvetica, sans-serif; color: #000; margin: 0; font-size: 10.5px; }
+    .sheet { border: 1.5pt solid #000; padding: 10px 12px 14px; }
+    h1 { font-size: 15px; margin: 0; text-align: center; }
+    .sub { text-align: center; font-weight: bold; margin: 2px 0 0; font-size: 11px; }
+    .moneda { text-align: center; margin: 1px 0 6px; font-size: 10px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #000; padding: 3px 4px; text-align: center; }
+    th { font-size: 9px; }
+    .intro { margin: 8px 0; font-weight: bold; text-align: center; }
+    ol { margin: 0; padding-left: 18px; }
+    li { margin: 0 0 5px; text-align: justify; }
+    .cliente { margin-top: 8px; border-top: 1px solid #000; padding-top: 6px; }
+    .cliente h2 { text-align: center; font-size: 12px; margin: 0 0 6px; }
+    .firma { margin-top: 28px; text-align: center; }
+    .linea { border-top: 1px dotted #000; width: 220px; margin: 28px auto 2px; }
   </style>
 </head>
 <body>
   <div class="sheet">
-    <h1>Contrato de compraventa de ganado</h1>
-
-    <div class="meta">
-      <p class="dato"><span class="label">Remate:</span> ${escapeHtml(remateNombre)}</p>
-      <p class="dato"><span class="label">Fecha del remate:</span> ${escapeHtml(remateFecha)}</p>
-      <p class="dato"><span class="label">Lote N°:</span> ${escapeHtml(numLote)} — ${escapeHtml(loteNombre)}</p>
-      <p class="dato"><span class="label">Raza:</span> ${escapeHtml(raza)}</p>
-      <p class="dato"><span class="label">Monto de la compra:</span> ${escapeHtml(montoTxt)} Bs</p>
-      ${detallePuja}
-      <p class="dato"><span class="label">Fecha/hora de la puja ganadora:</span> ${escapeHtml(fechaPuja)}</p>
-    </div>
-
-    <h2>1. Comprador / ganador de la puja</h2>
-    <p class="dato"><span class="label">Nombre / razón social:</span> ${escapeHtml(ganadorNombre)}</p>
-    <p class="dato"><span class="label">CI / NIT:</span> ${escapeHtml(ganadorCi)}</p>
-    <p class="dato"><span class="label">Teléfono:</span> ${escapeHtml(ganadorTel)}</p>
-
-    <h2>2. Vendedor / cabaña</h2>
-    <p class="dato"><span class="label">Cabaña:</span> ${escapeHtml(vendedorNombre)}</p>
-    <p class="dato"><span class="label">Teléfono:</span> ${escapeHtml(vendedorTel)}</p>
-
-    <h2>3. Cláusulas</h2>
-    <p class="clausula"><span class="label">Primera.</span> El comprador adjudicatario de la puja se obliga a adquirir el lote descrito en el presente documento por el monto indicado, conforme a las condiciones del remate.</p>
-    <p class="clausula"><span class="label">Segunda.</span> El pago se realizará en la forma y plazos que indiquen las condiciones del remate y/o las partes, debiendo el comprador presentar la documentación de identificación requerida.</p>
-    <p class="clausula"><span class="label">Tercera.</span> El retiro del ganado se efectuará en el lugar, día y hora que determine la organización del remate, bajo responsabilidad del comprador una vez efectuada la entrega.</p>
-    <p class="clausula"><span class="label">Cuarta.</span> Las partes declaran conocer y aceptar las reglas del remate. Cualquier controversia se resolverá conforme a la legislación boliviana aplicable.</p>
-    <p class="nota">Texto legal base. Se reemplazará por el borrador definitivo que entregue la empresa.</p>
-
-    <h2>4. Firmas</h2>
-    <div class="firmas">
-      <div class="firma"><div class="firma-linea">Comprador</div></div>
-      <div class="firma"><div class="firma-linea">Vendedor / Cabaña</div></div>
-    </div>
-    <div class="firmas">
-      <div class="firma"><div class="firma-linea">Notario</div></div>
-      <div class="firma"><div class="firma-linea">Testigo</div></div>
+    <h1>CONTRATO DE VENTA FEGASARAM</h1>
+    <p class="sub">FERIA GANADERA DE SAN RAMON - FEGASARAM</p>
+    <p class="moneda">(Expresado en Bolivianos)</p>
+    <table>
+      <tr>
+        <th>LOTE</th><th>CANTIDAD</th><th>CATEGORIA</th><th>PESO</th><th>PESO PROMEDIO</th>
+        <th>KG/Bs.</th><th>Total Bs.</th>
+      </tr>
+      <tr>
+        <td>${texto(numLote)}</td>
+        <td>${texto(cantidad)}</td>
+        <td>${texto(lote.categoria)}</td>
+        <td>${monto(lote.pesoTotal)}</td>
+        <td>${monto(lote.pesoPromedio)}</td>
+        <td>${escapeHtml(unidad)} ${monto(contrato.precioUnitario)}</td>
+        <td>${monto(contrato.total)}</td>
+      </tr>
+      <tr>
+        <th>EDAD</th><th>RAZA</th><th colspan="3">OBSERVACIONES</th>
+        <th>COMISIÓN</th><td>${monto(contrato.comision)}</td>
+      </tr>
+      <tr>
+        <td>${texto(lote.edad)}</td>
+        <td>${texto(lote.raza)}</td>
+        <td colspan="3">${texto(lote.observaciones)}</td>
+        <th>TOTAL Bs.</th><td><strong>${monto(contrato.totalPagar)}</strong></td>
+      </tr>
+    </table>
+    <p class="intro">La presente venta esta sujeta a las regulaciones establecidas en el reglamento de Remate y además a las siguientes condiciones especiales:</p>
+    <ol>${CLAUSULAS.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ol>
+    <p><strong>${texto(contrato.municipio) || "MUNICIPIO"}</strong> &nbsp; ${escapeHtml(fechaLarga(contrato.fecha))}</p>
+    <div class="cliente">
+      <h2>DATOS DEL CLIENTE</h2>
+      <p><strong>NOMBRE Y APELLIDO:</strong> ${texto(comprador.nombre)} &nbsp; <strong>CI:</strong> ${texto(comprador.ci)}</p>
+      <p><strong>DIRECCION:</strong> ${texto(comprador.direccion)} &nbsp; <strong>TELEFONO:</strong> ${texto(comprador.telefono)}</p>
+      <p><strong>CIUDAD:</strong> ${texto(comprador.ciudad)}</p>
+      <div class="firma"><div class="linea"></div>FIRMA<br />CI: ${texto(comprador.ci)}</div>
     </div>
   </div>
 </body>
-</html>
-`;
+</html>`;
 
-  const fechaArchivo = formatearFechaCorta(pujaGanadora.fecha || remate.fecha || new Date().toISOString());
+  const fechaArchivo = formatearFechaCorta(contrato.fecha || new Date().toISOString());
   const fileName = `Contrato_${safeFilePart(remateNombre)}_nro${safeFilePart(numLote)}_${safeFilePart(fechaArchivo)}.pdf`;
 
   const { base64 } = await Print.printToFileAsync({

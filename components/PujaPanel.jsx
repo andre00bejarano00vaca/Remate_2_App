@@ -218,7 +218,7 @@ export default function PujaPanel({
             { transform: [{ scale: amountScale }] },
           ]}
         >
-          {Number(counter || 0).toLocaleString("es-BO")}{" "}
+          {Number(counter || 0).toLocaleString("es-BO", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}{" "}
           <Text style={styles.amountUnit}>{unidad || "Bs"}</Text>
         </Animated.Text>
 
