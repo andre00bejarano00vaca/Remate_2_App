@@ -1369,6 +1369,7 @@ export default function AdminPanelScreen({ navigation }) {
                     <IconButton
                       icon="file-document-outline"
                       iconColor={CattleColors.primary}
+                      accessibilityLabel="Contrato"
                       onPress={async () => {
                         const remateId = l.remate?.id ?? l.remateId;
                         if (!remateId) {
