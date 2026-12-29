@@ -68,6 +68,7 @@ import RemateStageStepper, {
 import {
   isJefeRolName,
   isAdminCabanaRolName,
+  isCabaneroRolName,
   isPersonalCabanaRolName,
   isStaffRolId,
   normalizeRolName,
@@ -340,7 +341,7 @@ export default function AdminPanelScreen({ navigation }) {
       setCurrentRolId(asNumber);
       const staff = isStaffRolId(asNumber);
       const jefe = isJefeRolName(storedName);
-      const adminCabana = isAdminCabanaRolName(storedName);
+      const adminCabana = isAdminCabanaRolName(storedName) || isCabaneroRolName(storedName);
       const personalCabana = isPersonalCabanaRolName(storedName);
       setIsAdmin(staff);
       setIsJefe(jefe && !staff);
@@ -397,7 +398,7 @@ export default function AdminPanelScreen({ navigation }) {
     }
     else if (activeTab === "cabanas") loadCabanas(cabanaPage);
     else if (activeTab === "pujas") loadPujas(bidPage);
-  }, [activeTab]);
+  }, [activeTab, isPersonalCabana, isAdminCabana]);
 
   // Cabañas para selects de remate/lote (lista completa, no depende del tab)
   useEffect(() => {
@@ -575,7 +576,11 @@ export default function AdminPanelScreen({ navigation }) {
 
   const loadAuctions = async (pageToLoad = auctionPage) => {
     try {
-      const data = await getAuctionsPaginado({ page: pageToLoad, size: PAGE_SIZE });
+      const data = await getAuctionsPaginado({
+        page: pageToLoad,
+        size: PAGE_SIZE,
+        alcance: isPersonalCabana || isAdminCabana ? "propia" : undefined,
+      });
       const content = applyPage(data, {
         setItems: setAuctions,
         setPage: setAuctionPage,
@@ -628,7 +633,9 @@ export default function AdminPanelScreen({ navigation }) {
 
   const loadRematesForLotFilter = async () => {
     try {
-      const data = await getAuctions();
+      const data = await getAuctions(undefined, {
+        alcance: isPersonalCabana || isAdminCabana ? "propia" : undefined,
+      });
       const list = Array.isArray(data) ? data : data?.content ?? [];
       setRematesForLotFilter(list.filter((r) => r.visible !== false));
     } catch (error) {
@@ -639,7 +646,9 @@ export default function AdminPanelScreen({ navigation }) {
   const loadLots = async (pageToLoad = lotPage, remateFilter = lotRemateFilter) => {
     try {
       if (remateFilter !== "all") {
-        const data = await getLots();
+        const data = await getLots({
+          alcance: isPersonalCabana || isAdminCabana ? "propia" : undefined,
+        });
         const list = Array.isArray(data) ? data : data?.content ?? [];
         const filtered = list.filter(
           (l) => String(l.remate?.id ?? l.remateId) === String(remateFilter)
@@ -656,7 +665,11 @@ export default function AdminPanelScreen({ navigation }) {
         return;
       }
 
-      const data = await getLotsPaginado({ page: pageToLoad, size: PAGE_SIZE });
+      const data = await getLotsPaginado({
+        page: pageToLoad,
+        size: PAGE_SIZE,
+        alcance: isPersonalCabana || isAdminCabana ? "propia" : undefined,
+      });
       const content = applyPage(data, {
         setItems: setCattleLots,
         setPage: setLotPage,
@@ -1535,8 +1548,10 @@ export default function AdminPanelScreen({ navigation }) {
           title={
             isJefe
               ? "Panel jefe de corrales"
-              : isAdminCabana
-                ? "Panel administrador de cabaña"
+                : isAdminCabana
+                ? normalizeRolName(rolName) === "CABANERO"
+                  ? "Panel dueño de cabaña"
+                  : "Panel administrador de cabaña"
                 : isPersonalCabana
                   ? "Panel ayudante de cabaña"
                   : "Panel administrador"

@@ -17,6 +17,7 @@ import PendingApprovalScreen from "./screens/PendingApprovalScreen";
 import AdminPanelScreen from "./screens/AdminPanelScreen";
 import RemateEnVivoScreen from "./modules/remateEnVivo/screens/RemateEnVivoScreen";
 import MisLotesGanadosScreen from "./screens/MisLotesGanadosScreen";
+import LiquidacionScreen from "./screens/LiquidacionScreen";
 import MisLotesGanadosDetalleScreen from "./screens/MisLotesGanadosDetalleScreen";
 import BitacoraAdjudicacionScreen from "./screens/BitacoraAdjudicacionScreen";
 import useOutbidWatcher from "./hook/useOutbidWatcher";
@@ -95,6 +96,7 @@ export default function App() {
             <Stack.Screen name="LoteDetail" component={LoteDetailScreenWrapper} />
             <Stack.Screen name="RemateEnVivo" component={RemateEnVivoScreen} />
             <Stack.Screen name="MisLotesGanados" component={MisLotesGanadosScreen} />
+            <Stack.Screen name="Liquidacion" component={LiquidacionScreen} />
             <Stack.Screen
               name="MisLotesGanadosDetalle"
               component={MisLotesGanadosDetalleScreen}

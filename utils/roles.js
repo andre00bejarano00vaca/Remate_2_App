@@ -33,8 +33,17 @@ export function isAyudanteCabanaRolName(rolName) {
   return n === "AYUDANTE_DE_CABANA" || n === "AYUDANTE_CABANA";
 }
 
+export function isCabaneroRolName(rolName) {
+  return normalizeRolName(rolName) === "CABANERO";
+}
+
 export function isPersonalCabanaRolName(rolName) {
-  return isAdminCabanaRolName(rolName) || isAyudanteCabanaRolName(rolName);
+  return isAdminCabanaRolName(rolName) || isAyudanteCabanaRolName(rolName) || isCabaneroRolName(rolName);
+}
+
+/** Dueño o administrador de cabaña. El ayudante no ve la liquidación. */
+export function puedeVerLiquidacion(rolName) {
+  return isCabaneroRolName(rolName) || isAdminCabanaRolName(rolName);
 }
 
 export function rolePriority(rol) {

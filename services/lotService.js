@@ -1,14 +1,16 @@
 import apiClient from "../api/apiClient";
 
-export const getLots = async () => {
-  const response = await apiClient.get("/lotes");
+export const getLots = async ({ alcance } = {}) => {
+  const response = await apiClient.get("/lotes", {
+    params: alcance ? { alcance } : undefined,
+  });
   return response.data;
 };
 
 /** Respuesta: { content, page, size, totalElements, totalPages, first, last } */
-export const getLotsPaginado = async ({ page = 0, size = 20 } = {}) => {
+export const getLotsPaginado = async ({ page = 0, size = 20, alcance } = {}) => {
   const response = await apiClient.get("/lotes/paginado", {
-    params: { page, size },
+    params: alcance ? { page, size, alcance } : { page, size },
   });
   return response.data;
 };

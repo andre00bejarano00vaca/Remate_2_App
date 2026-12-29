@@ -5,9 +5,14 @@ export function esCabanero(rolName) {
 }
 
 /** Cabañas que este usuario puede defender: la asignada, o las que tiene a cargo. */
-export function idsCabanasPropias({ userId, rolName, cabanaId, cabanas }) {
+export function idsCabanasPropias({ userId, rolName, cabanaId, cabanaIds, cabanas }) {
   const ids = new Set();
-  if (cabanaId != null && (isPersonalCabanaRolName(rolName) || esCabanero(rolName))) {
+  const deCabana = isPersonalCabanaRolName(rolName) || esCabanero(rolName);
+  if (!deCabana) return ids;
+  for (const id of cabanaIds ?? []) {
+    if (id != null) ids.add(Number(id));
+  }
+  if (cabanaId != null) {
     ids.add(Number(cabanaId));
   }
   if (esCabanero(rolName) && userId != null) {

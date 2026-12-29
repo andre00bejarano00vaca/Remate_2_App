@@ -1,19 +1,18 @@
 import apiClient from "../api/apiClient";
 
-export const getAuctions = async (token) => {
+export const getAuctions = async (token, { alcance } = {}) => {
   const response = await apiClient.get("/remates", {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    params: alcance ? { alcance } : undefined,
   });
 
   return response.data;
 };
 
 /** Respuesta: { content, page, size, totalElements, totalPages, first, last } */
-export const getAuctionsPaginado = async ({ page = 0, size = 20 } = {}) => {
+export const getAuctionsPaginado = async ({ page = 0, size = 20, alcance } = {}) => {
   const response = await apiClient.get("/remates/paginado", {
-    params: { page, size },
+    params: alcance ? { page, size, alcance } : { page, size },
   });
   return response.data;
 };

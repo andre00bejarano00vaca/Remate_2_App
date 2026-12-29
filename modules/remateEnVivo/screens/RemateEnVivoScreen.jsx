@@ -165,6 +165,7 @@ export default function RemateEnVivoScreen({ route, navigation }) {
         userId: me.data?.userId,
         rolName: me.data?.rol,
         cabanaId: me.data?.cabanaId,
+        cabanaIds: me.data?.cabanaIds,
         cabanas: Array.isArray(cabanasRes.data) ? cabanasRes.data : [],
       });
       setCabanaIds(ids);

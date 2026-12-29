@@ -5,7 +5,7 @@ import { IconButton, Icon, Text, Divider } from "react-native-paper";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { endSession } from "../services/authSession";
 import { CattleColors, CattleShadows } from "../styles/colors";
-import { canOpenAdminPanel, isStaffRolId } from "../utils/roles";
+import { canOpenAdminPanel, isStaffRolId, puedeVerLiquidacion } from "../utils/roles";
 
 export default function SideMenu({
   visible,
@@ -16,6 +16,7 @@ export default function SideMenu({
 }) {
   const [isStaff, setIsStaff] = useState(false);
   const [puedePanel, setPuedePanel] = useState(Boolean(isAdmin));
+  const [veLiquidacion, setVeLiquidacion] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
@@ -27,6 +28,7 @@ export default function SideMenu({
       const rolId = rol != null && rol !== "" ? Number(rol) : null;
       if (!cancelled) {
         setIsStaff(isStaffRolId(rolId));
+        setVeLiquidacion(puedeVerLiquidacion(rolName));
         setPuedePanel(
           Boolean(isAdmin) ||
             canOpenAdminPanel({
@@ -86,6 +88,20 @@ export default function SideMenu({
               </View>
               <Text style={styles.itemText}>Prelances</Text>
             </TouchableOpacity>
+
+            {veLiquidacion && (
+              <TouchableOpacity
+                style={styles.item}
+                onPress={() => navigateTo("Liquidacion")}
+                accessibilityRole="button"
+                accessibilityLabel="Liquidación"
+              >
+                <View style={styles.itemIcon}>
+                  <Icon source="cash" size={22} color={CattleColors.primary} />
+                </View>
+                <Text style={styles.itemText}>Liquidación</Text>
+              </TouchableOpacity>
+            )}
 
             <TouchableOpacity
               style={styles.item}
