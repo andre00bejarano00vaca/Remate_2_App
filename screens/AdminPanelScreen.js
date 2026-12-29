@@ -567,7 +567,7 @@ export default function AdminPanelScreen({ navigation }) {
       return saved;
     } catch (error) {
       clearCardFeedback();
-      Alert.alert("Error", mensajeDeError(error, "No se pudo procesar el lote"));
+      alertDialog("Error", mensajeDeError(error, "No se pudo procesar el lote"));
       throw error;
     } finally {
       setLoading(false);
@@ -1365,6 +1365,7 @@ export default function AdminPanelScreen({ navigation }) {
 
                   {/* Botones de acción */}
                   <View style={styles.actionButtons}>
+                    {!isJefe && (
                     <IconButton
                       icon="file-document-outline"
                       iconColor={CattleColors.primary}
@@ -1388,19 +1389,39 @@ export default function AdminPanelScreen({ navigation }) {
                         }
                       }}
                     />
+                    )}
                     <IconButton
                       icon="pencil"
                       iconColor={CattleColors.info}
+                      accessibilityLabel="Editar lote"
                       onPress={() => {
                         setEditingLot(l);
                         setShowLotModal(true);
                       }}
                     />
+                    {(isAdmin || isJefe) && (
                     <IconButton
                       icon="delete"
                       iconColor={CattleColors.error}
-                      onPress={() => handleLotAction(l.id, "update", { ...l, visible: false })}
+                      accessibilityLabel="Eliminar lote"
+                      onPress={async () => {
+                        if (isJefe) {
+                          const ok = await confirmDialog(
+                            "Eliminar lote",
+                            "¿Eliminar este lote? Dejará de verse. No se puede eliminar si ya tiene pujas o está cerrado."
+                          );
+                          if (!ok) return;
+                          try {
+                            await handleLotAction(l.id, "delete");
+                          } catch {
+                            // El aviso ya lo muestra handleLotAction.
+                          }
+                          return;
+                        }
+                        handleLotAction(l.id, "update", { ...l, visible: false });
+                      }}
                     />
+                    )}
                   </View>
                 </View>
               </Card.Content>
