@@ -36,6 +36,12 @@ import {
 import { notifyOutbid } from "../../../services/auctionAlerts";
 import { getAuctionById } from "../../../services/auctionService";
 import { isLoteFinalizado } from "../services/remateEnVivoApi";
+import {
+  estadoLotePropio,
+  idsCabanasPropias,
+  loteEsDeCabanas,
+  lotesPropiosDelRemate,
+} from "../../../utils/lotesPropios";
 
 /**
  * Sala única del remate en vivo: una transmisión + el lote que el admin pone en pantalla.
@@ -69,6 +75,8 @@ export default function RemateEnVivoScreen({ route, navigation }) {
   const [isBidding, setIsBidding] = useState(false);
   const [myBidMonto, setMyBidMonto] = useState(null);
   const [userId, setUserId] = useState(null);
+  const [cabanaIds, setCabanaIds] = useState(() => new Set());
+  const [lotesPropios, setLotesPropios] = useState([]);
 
   const isBiddingRef = useRef(false);
   const userIdRef = useRef(null);
@@ -100,6 +108,7 @@ export default function RemateEnVivoScreen({ route, navigation }) {
     !remateFinalizado &&
     !loteFinalizadoLocal &&
     !isLoteFinalizado(loteActual);
+  const lotePropioEnPantalla = loteEsDeCabanas(loteActual, cabanaIds);
 
   const refreshRemate = useCallback(async () => {
     if (!remateId) return;
@@ -143,6 +152,39 @@ export default function RemateEnVivoScreen({ route, navigation }) {
   useEffect(() => {
     refreshRemate();
   }, [refreshRemate]);
+
+  const cargarLotesPropios = useCallback(async () => {
+    if (!remateId) return;
+    try {
+      const me = await apiClient.get("/usuarios/me");
+      const [cabanasRes, lotesRes] = await Promise.all([
+        apiClient.get("/cabanas"),
+        apiClient.get("/lotes"),
+      ]);
+      const ids = idsCabanasPropias({
+        userId: me.data?.userId,
+        rolName: me.data?.rol,
+        cabanaId: me.data?.cabanaId,
+        cabanas: Array.isArray(cabanasRes.data) ? cabanasRes.data : [],
+      });
+      setCabanaIds(ids);
+      setLotesPropios(
+        lotesPropiosDelRemate(
+          Array.isArray(lotesRes.data) ? lotesRes.data : [],
+          remateId,
+          ids
+        )
+      );
+    } catch (e) {
+      console.log("[EN_VIVO] lotes propios:", e?.message || e);
+      setCabanaIds(new Set());
+      setLotesPropios([]);
+    }
+  }, [remateId]);
+
+  useEffect(() => {
+    cargarLotesPropios();
+  }, [cargarLotesPropios, loteId, loteFinalizadoLocal]);
 
   useEffect(() => {
     if (!loteId || !userId) return;
@@ -339,6 +381,20 @@ export default function RemateEnVivoScreen({ route, navigation }) {
       <ScrollView contentContainerStyle={styles.content}>
         <LiveTransmision url={transmisionUrl} />
 
+        {lotePropioEnPantalla ? (
+          <View style={styles.aviso} accessibilityRole="text">
+            <View style={styles.avisoMarca}>
+              <Text style={styles.avisoMarcaTexto}>!</Text>
+            </View>
+            <View style={styles.avisoTexto}>
+              <Text style={styles.avisoTitulo}>LOTE DE TU CABAÑA</Text>
+              <Text style={styles.avisoDetalle}>
+                Este lote es de tu cabaña. Podés defenderlo.
+              </Text>
+            </View>
+          </View>
+        ) : null}
+
         <View style={styles.info}>
           <Text style={styles.label}>Lote en pantalla</Text>
           {loteActual ? (
@@ -401,6 +457,44 @@ export default function RemateEnVivoScreen({ route, navigation }) {
           />
         )}
 
+        {lotesPropios.length > 0 ? (
+          <View style={styles.propios}>
+            <Text style={styles.propiosKicker}>Solo vos ves esta lista</Text>
+            <Text style={styles.propiosTitulo}>Mis lotes</Text>
+            {lotesPropios.map((lote) => {
+              const estado = estadoLotePropio(lote, loteId);
+              const enPista = estado === "En pista";
+              return (
+                <View
+                  key={lote.id}
+                  style={[styles.loteCard, enPista && styles.loteCardActual]}
+                >
+                  <View style={styles.loteNum}>
+                    <Text style={styles.loteNumLabel}>Lote</Text>
+                    <Text style={styles.loteNumValor}>{lote.numLote || lote.id}</Text>
+                  </View>
+                  <View style={styles.loteBody}>
+                    <Text style={styles.loteNombre}>{lote.nombre || "Sin nombre"}</Text>
+                    <Text style={styles.loteMeta}>
+                      {[
+                        lote.raza || null,
+                        lote.cantidadCabezas != null
+                          ? `${lote.cantidadCabezas} cabezas`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </Text>
+                  </View>
+                  <Text style={[styles.loteEstado, enPista && styles.loteEstadoPista]}>
+                    {estado}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+
         <Button mode="outlined" onPress={refreshRemate} style={styles.refresh}>
           Actualizar
         </Button>
@@ -436,4 +530,98 @@ const styles = StyleSheet.create({
   waiting: { color: "#666", fontStyle: "italic" },
   closed: { marginTop: 8, color: "#C62828", fontWeight: "700" },
   refresh: { marginTop: 8 },
+  aviso: {
+    backgroundColor: "#0F2E24",
+    borderWidth: 1,
+    borderColor: CattleColors.accent,
+    borderRadius: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    marginBottom: 12,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  avisoMarca: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: CattleColors.accent,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 12,
+  },
+  avisoMarcaTexto: {
+    color: CattleColors.primary,
+    fontWeight: "800",
+    fontSize: 18,
+  },
+  avisoTexto: { flex: 1 },
+  avisoTitulo: {
+    color: CattleColors.accent,
+    fontSize: 13,
+    fontWeight: "800",
+    letterSpacing: 0.4,
+  },
+  avisoDetalle: {
+    marginTop: 2,
+    color: "#E8F0EC",
+    fontSize: 13,
+    fontWeight: "500",
+  },
+  propios: { marginBottom: 8 },
+  propiosKicker: {
+    fontSize: 12,
+    color: CattleColors.mediumGray,
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+  },
+  propiosTitulo: {
+    marginTop: 2,
+    marginBottom: 10,
+    fontSize: 18,
+    fontWeight: "700",
+    color: CattleColors.primary,
+  },
+  loteCard: {
+    backgroundColor: CattleColors.white,
+    borderWidth: 1,
+    borderColor: CattleColors.mediumLightGray,
+    borderRadius: 16,
+    padding: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 10,
+  },
+  loteCardActual: {
+    borderColor: CattleColors.accent,
+    backgroundColor: "#FBF8EE",
+  },
+  loteNum: {
+    width: 64,
+    height: 72,
+    borderRadius: 12,
+    backgroundColor: CattleColors.accent,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 10,
+  },
+  loteNumLabel: { fontSize: 12, fontWeight: "700", color: CattleColors.white },
+  loteNumValor: { fontSize: 22, fontWeight: "800", color: CattleColors.white },
+  loteBody: { flex: 1, paddingRight: 6 },
+  loteNombre: { fontSize: 16, fontWeight: "700", color: CattleColors.primary },
+  loteMeta: { marginTop: 6, fontSize: 13, color: CattleColors.darkGray },
+  loteEstado: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: CattleColors.primary,
+    backgroundColor: "#E8F2EC",
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    overflow: "hidden",
+  },
+  loteEstadoPista: {
+    backgroundColor: CattleColors.primary,
+    color: CattleColors.accent,
+  },
 });
