@@ -9,6 +9,7 @@ import {
   Dimensions,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
 } from "react-native";
 import {
   TextInput,
@@ -22,6 +23,7 @@ import {
   Modal,
   Searchbar,
   Snackbar,
+  Checkbox,
 } from "react-native-paper";
 import { CattleColors } from "../styles/colors";
 import { List, RadioButton, Switch, DateTimePicker } from "react-native-paper";
@@ -41,7 +43,7 @@ import {
   publicarAuction,
 } from "../services/auctionService";
 import { getLots, getLotsPaginado, createLot, updateLot, deleteLot } from "../services/lotService";
-import { getBidsPaginado, createBid, updateBid, deleteBid } from "../services/bidService";
+import { getBids, getBidsPaginado, createBid, updateBid, deleteBid } from "../services/bidService";
 
 import { getCabanas, getCabanasPaginado, createCabana, updateCabana, deleteCabana } from "../services/cabanaService";
 import PDFGenerator from "../components/PDFGenerator";
@@ -107,6 +109,63 @@ const cabanasDeRemate = (remate) => {
 /** Mensaje del servidor (`{ error }`) si lo hay; si no, el genérico. */
 const mensajeDeError = (error, porDefecto) =>
   error?.response?.data?.error || porDefecto;
+
+const isLoteFinalizado = (lote) =>
+  String(lote?.estado ?? "")
+    .trim()
+    .toUpperCase() === "FINALIZADO";
+
+const etiquetaLote = (lote, id = lote?.id) => {
+  const num = String(lote?.numLote ?? "").trim();
+  if (num) return `Nº ${num}`;
+  if (lote?.nombre) return lote.nombre;
+  return `lote #${id ?? ""}`;
+};
+
+const remateEstaCerrado = (remate) => {
+  if (!remate) return false;
+  if (remate.visible === false || remate.archivado) return true;
+  const estado = String(remate.estado ?? "")
+    .trim()
+    .normalize("NFD")
+    .replace(/\p{M}+/gu, "")
+    .toLowerCase();
+  return estado === "finalizado" || estado === "archivado";
+};
+
+const remateDelLoteCerrado = (lote, rematesPorId) => {
+  const id = lote?.remate?.id ?? lote?.remateId;
+  const desdeLista =
+    id != null && rematesPorId
+      ? rematesPorId.get(id) ?? rematesPorId.get(Number(id))
+      : undefined;
+  return remateEstaCerrado(desdeLista) || remateEstaCerrado(lote?.remate);
+};
+
+/**
+ * Staff puede marcar cualquier lote visible: el servidor no le aplica el resguardo de pujas ni cierre.
+ * El jefe solo los abiertos, de remate abierto y sin pujas: esos son los que el DELETE acepta.
+ * El personal de cabaña no elimina lotes.
+ */
+const loteSePuedeMarcarParaEliminar = (
+  lote,
+  isAdmin,
+  isJefe,
+  rematesPorId,
+  lotesConPujas,
+  pujasListas
+) => {
+  if (isAdmin) return true;
+  if (!isJefe) return false;
+  if (isLoteFinalizado(lote)) return false;
+  if (remateDelLoteCerrado(lote, rematesPorId)) return false;
+  if (!pujasListas) return false;
+  if (lotesConPujas?.has(String(lote?.id))) return false;
+  return true;
+};
+
+const loteCoincideBusqueda = (lote, query) =>
+  (lote?.nombre || "").toLowerCase().includes(String(query || "").toLowerCase());
 
 export default function AdminPanelScreen({ navigation }) {
 
@@ -272,6 +331,16 @@ export default function AdminPanelScreen({ navigation }) {
   const [rematesForLotFilter, setRematesForLotFilter] = useState([]);
   const [showLotModal, setShowLotModal] = useState(false);
   const [editingLot, setEditingLot] = useState(null);
+  const [selectedLotIds, setSelectedLotIds] = useState([]);
+  const [deletingSelectedLots, setDeletingSelectedLots] = useState(false);
+  const [lotesListaCompleta, setLotesListaCompleta] = useState([]);
+  const [listaCompletaLista, setListaCompletaLista] = useState(false);
+  const [listaCompletaCargando, setListaCompletaCargando] = useState(false);
+  const [listaCompletaError, setListaCompletaError] = useState(false);
+  const [lotesConPujas, setLotesConPujas] = useState(() => new Set());
+  const [pujasListas, setPujasListas] = useState(false);
+  const [pujasCargando, setPujasCargando] = useState(false);
+  const [pujasErrorEliminar, setPujasErrorEliminar] = useState(false);
 
   //cabanas
   const [cabanas, setCabanas] = useState([]);
@@ -395,10 +464,12 @@ export default function AdminPanelScreen({ navigation }) {
     else if (activeTab === "lotes") {
       loadRematesForLotFilter();
       loadLots(lotPage, lotRemateFilter);
+      loadListaCompletaLotes();
+      loadPujasParaEliminar();
     }
     else if (activeTab === "cabanas") loadCabanas(cabanaPage);
     else if (activeTab === "pujas") loadPujas(bidPage);
-  }, [activeTab, isPersonalCabana, isAdminCabana]);
+  }, [activeTab, isPersonalCabana, isAdminCabana, isAdmin, isJefe]);
 
   // Cabañas para selects de remate/lote (lista completa, no depende del tab)
   useEffect(() => {
@@ -447,7 +518,11 @@ export default function AdminPanelScreen({ navigation }) {
     try {
       if (activeTab === "usuarios") await loadUser(userPage);
       else if (activeTab === "remates") await loadAuctions(auctionPage);
-      else if (activeTab === "lotes") await loadLots(lotPage);
+      else if (activeTab === "lotes") {
+        await loadLots(lotPage);
+        await loadListaCompletaLotes();
+        await loadPujasParaEliminar();
+      }
       else if (activeTab === "cabanas") await loadCabanas(cabanaPage);
       else if (activeTab === "pujas") await loadPujas(bidPage);
       else await loadAuctions(0);
@@ -553,9 +628,12 @@ export default function AdminPanelScreen({ navigation }) {
         await deleteLot(lotId);
       }
       await loadLots(lotPage);
+      await loadListaCompletaLotes();
+      await loadPujasParaEliminar();
       const softDelete = action === "update" && data?.visible === false;
       if (action === "delete" || softDelete) {
         clearCardFeedback();
+        setSelectedLotIds((prev) => prev.filter((id) => String(id) !== String(lotId)));
         showToast("Lote eliminado");
       } else if (action === "create") {
         flashSuccessCard("lote", saved?.id);
@@ -570,6 +648,71 @@ export default function AdminPanelScreen({ navigation }) {
       alertDialog("Error", mensajeDeError(error, "No se pudo procesar el lote"));
       throw error;
     } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeleteSelectedLots = async (ids) => {
+    const lotesPorId = new Map();
+    for (const lote of lotesListaCompleta) lotesPorId.set(String(lote.id), lote);
+    for (const lote of cattleLots) lotesPorId.set(String(lote.id), lote);
+    const lotesABorrar = (Array.isArray(ids) ? ids : [])
+      .map((id) => lotesPorId.get(String(id)))
+      .filter(Boolean);
+    if (lotesABorrar.length === 0 || deletingSelectedLots) return;
+
+    const cantidad = lotesABorrar.length;
+    const ok = await confirmDialog(
+      "Eliminar lotes",
+      isJefe
+        ? `¿Eliminar ${cantidad} lote${cantidad === 1 ? "" : "s"}? Dejarán de verse. No se pueden eliminar los que ya tienen pujas o están cerrados.`
+        : `¿Eliminar ${cantidad} lote${cantidad === 1 ? "" : "s"}? Dejarán de verse.`
+    );
+    if (!ok) return;
+
+    setDeletingSelectedLots(true);
+    setLoading(true);
+    const fallidos = [];
+    const eliminados = [];
+    try {
+      for (const lote of lotesABorrar) {
+        try {
+          if (isJefe) {
+            await deleteLot(lote.id);
+          } else {
+            await updateLot(lote.id, { ...lote, visible: false });
+          }
+          eliminados.push(lote.id);
+        } catch (error) {
+          fallidos.push({
+            id: lote.id,
+            nombre: etiquetaLote(lote),
+            mensaje: mensajeDeError(error, error?.message || "No se pudo eliminar"),
+          });
+        }
+      }
+      await loadLots(lotPage);
+      await loadListaCompletaLotes();
+      await loadPujasParaEliminar();
+      setSelectedLotIds(fallidos.map((f) => f.id));
+      if (fallidos.length === 0) {
+        showToast(
+          eliminados.length === 1
+            ? "Lote eliminado"
+            : `Se eliminaron ${eliminados.length} lotes`
+        );
+        return;
+      }
+      const detalle = fallidos
+        .map((f) => `${f.nombre}: ${f.mensaje}`)
+        .join("\n");
+      const hechos =
+        eliminados.length === 0
+          ? "No se eliminó ningún lote."
+          : `Se eliminaron ${eliminados.length} lote${eliminados.length === 1 ? "" : "s"}.`;
+      alertDialog("Eliminar lotes", `${hechos}\n\nNo se pudieron eliminar:\n${detalle}`);
+    } finally {
+      setDeletingSelectedLots(false);
       setLoading(false);
     }
   };
@@ -643,6 +786,63 @@ export default function AdminPanelScreen({ navigation }) {
     }
   };
 
+  const loadListaCompletaLotes = async () => {
+    if (!(isAdmin || isJefe)) {
+      setLotesListaCompleta([]);
+      setListaCompletaLista(false);
+      setListaCompletaError(false);
+      setListaCompletaCargando(false);
+      return;
+    }
+    setListaCompletaCargando(true);
+    try {
+      const data = await getLots({
+        alcance: isPersonalCabana || isAdminCabana ? "propia" : undefined,
+      });
+      const list = Array.isArray(data) ? data : data?.content ?? [];
+      setLotesListaCompleta(list.filter((l) => l.visible !== false));
+      setListaCompletaLista(true);
+      setListaCompletaError(false);
+    } catch (error) {
+      console.error("Error cargando la lista completa de lotes:", error);
+      setListaCompletaLista(false);
+      setListaCompletaError(true);
+    } finally {
+      setListaCompletaCargando(false);
+    }
+  };
+
+  const loadPujasParaEliminar = async () => {
+    if (!isJefe) {
+      setLotesConPujas(new Set());
+      setPujasListas(true);
+      setPujasCargando(false);
+      setPujasErrorEliminar(false);
+      return;
+    }
+    setPujasCargando(true);
+    setPujasListas(false);
+    try {
+      const response = await getBids();
+      const list = Array.isArray(response?.data) ? response.data : [];
+      const ids = new Set();
+      for (const puja of list) {
+        const loteId = puja?.lote?.id ?? puja?.loteId;
+        if (loteId != null) ids.add(String(loteId));
+      }
+      setLotesConPujas(ids);
+      setPujasListas(true);
+      setPujasErrorEliminar(false);
+    } catch (error) {
+      console.error("Error cargando pujas para eliminar lotes:", error);
+      setLotesConPujas(new Set());
+      setPujasListas(false);
+      setPujasErrorEliminar(true);
+    } finally {
+      setPujasCargando(false);
+    }
+  };
+
   const loadLots = async (pageToLoad = lotPage, remateFilter = lotRemateFilter) => {
     try {
       if (remateFilter !== "all") {
@@ -688,6 +888,7 @@ export default function AdminPanelScreen({ navigation }) {
   };
 
   const handleLotRemateFilter = (remateIdOrAll) => {
+    setSelectedLotIds([]);
     setLotRemateFilter(remateIdOrAll);
     loadLots(0, remateIdOrAll);
   };
@@ -1275,9 +1476,72 @@ export default function AdminPanelScreen({ navigation }) {
     </ScrollView>
   );
   //---------------------Lotes ----------------------------------
-  const filteredLots = cattleLots.filter((l) =>
-    (l.nombre || "").toLowerCase().includes(lotSearchQuery.toLowerCase())
+  const filteredLots = cattleLots.filter((l) => loteCoincideBusqueda(l, lotSearchQuery));
+  const puedeEliminarLotes = isAdmin || isJefe;
+  const rematesPorId = new Map(
+    rematesForLotFilter
+      .filter((r) => r?.id != null)
+      .map((r) => [r.id, r])
   );
+  const alcanceListaCompleta = puedeEliminarLotes && listaCompletaLista;
+  const lotesParaSeleccion = (() => {
+    const fuente = alcanceListaCompleta ? lotesListaCompleta : cattleLots;
+    return fuente.filter((l) => {
+      if (!loteCoincideBusqueda(l, lotSearchQuery)) return false;
+      if (lotRemateFilter === "all") return true;
+      return String(l.remate?.id ?? l.remateId) === String(lotRemateFilter);
+    });
+  })();
+  const idsSeleccionables = lotesParaSeleccion
+    .filter((l) =>
+      loteSePuedeMarcarParaEliminar(
+        l,
+        isAdmin,
+        isJefe,
+        rematesPorId,
+        lotesConPujas,
+        pujasListas
+      )
+    )
+    .map((l) => l.id);
+  const seleccionados = selectedLotIds.filter((id) =>
+    idsSeleccionables.some((seleccionable) => String(seleccionable) === String(id))
+  );
+  const todosMarcados =
+    idsSeleccionables.length > 0 &&
+    seleccionados.length === idsSeleccionables.length;
+  const algunosMarcados = seleccionados.length > 0 && !todosMarcados;
+  const idsSeleccionablesKey = idsSeleccionables.map(String).join(",");
+  const seleccionBloqueada =
+    deletingSelectedLots ||
+    listaCompletaCargando ||
+    (isJefe && pujasCargando);
+  const hintSeleccion = listaCompletaCargando
+    ? "Cargando la lista completa de lotes…"
+    : alcanceListaCompleta
+      ? "Marca todos los lotes que se pueden eliminar, no solo los de esta pantalla."
+      : "Marca solo los lotes de esta página que se pueden eliminar.";
+
+  useEffect(() => {
+    setSelectedLotIds([]);
+  }, [lotRemateFilter, activeTab]);
+
+  useEffect(() => {
+    const permitidos = new Set(
+      idsSeleccionablesKey ? idsSeleccionablesKey.split(",") : []
+    );
+    setSelectedLotIds((prev) => {
+      const next = prev.filter((id) => permitidos.has(String(id)));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [idsSeleccionablesKey]);
+
+  const toggleLoteSeleccionado = (loteId, marcar) => {
+    setSelectedLotIds((prev) => {
+      const sinEste = prev.filter((id) => String(id) !== String(loteId));
+      return marcar ? [...sinEste, loteId] : sinEste;
+    });
+  };
 
   const renderLotsTab = () => (
     <ScrollView contentContainerStyle={tabScrollContentStyle}
@@ -1324,6 +1588,78 @@ export default function AdminPanelScreen({ navigation }) {
         ))}
       </ScrollView>
 
+      {puedeEliminarLotes && listaCompletaError && (
+        <Text style={styles.bulkWarningText}>
+          No se pudo cargar la lista completa. «Seleccionar todos» marca solo esta página.
+        </Text>
+      )}
+      {isJefe && pujasErrorEliminar && (
+        <Text style={styles.bulkWarningText}>
+          No se pudieron revisar las pujas. No se pueden marcar lotes para eliminar hasta poder comprobarlos.
+        </Text>
+      )}
+
+      {puedeEliminarLotes && (
+        <View style={styles.bulkBar}>
+          <Pressable
+            onPress={() =>
+              setSelectedLotIds(todosMarcados ? [] : idsSeleccionables)
+            }
+            disabled={idsSeleccionables.length === 0 || seleccionBloqueada}
+            style={styles.bulkSelectRow}
+            accessibilityRole="checkbox"
+            accessibilityState={{
+              checked: todosMarcados,
+              disabled: idsSeleccionables.length === 0 || seleccionBloqueada,
+            }}
+            accessibilityLabel={
+              alcanceListaCompleta
+                ? "Seleccionar todos los lotes que se pueden eliminar"
+                : "Seleccionar todos los lotes de esta página que se pueden eliminar"
+            }
+          >
+            <View pointerEvents="none">
+              <Checkbox
+                status={
+                  todosMarcados
+                    ? "checked"
+                    : algunosMarcados
+                      ? "indeterminate"
+                      : "unchecked"
+                }
+                disabled={idsSeleccionables.length === 0 || seleccionBloqueada}
+                color={CattleColors.primary}
+              />
+            </View>
+            <View style={styles.bulkSelectTextWrap}>
+              <Text style={styles.bulkSelectTitle}>Seleccionar todos</Text>
+              <Text style={styles.bulkSelectHint}>
+                {hintSeleccion}
+              </Text>
+            </View>
+          </Pressable>
+          <Text style={styles.bulkCountText}>
+            {seleccionados.length === 0
+              ? "Ningún lote seleccionado"
+              : `${seleccionados.length} lote${seleccionados.length === 1 ? "" : "s"} seleccionado${seleccionados.length === 1 ? "" : "s"}`}
+          </Text>
+          <Button
+            mode="contained"
+            icon="delete"
+            buttonColor={CattleColors.error}
+            textColor={CattleColors.white}
+            disabled={seleccionados.length === 0 || deletingSelectedLots}
+            loading={deletingSelectedLots}
+            onPress={() => handleDeleteSelectedLots(seleccionados)}
+            style={styles.bulkDeleteButton}
+            contentStyle={styles.bulkDeleteButtonContent}
+            labelStyle={styles.bulkDeleteButtonLabel}
+          >
+            Eliminar seleccionados
+          </Button>
+        </View>
+      )}
+
       {filteredLots.length === 0 && (
         <Text style={styles.emptyFilterText}>
           No hay lotes para este filtro
@@ -1331,10 +1667,47 @@ export default function AdminPanelScreen({ navigation }) {
       )}
 
       {filteredLots.map(l => {
+          const sePuedeMarcar = loteSePuedeMarcarParaEliminar(
+            l,
+            isAdmin,
+            isJefe,
+            rematesPorId,
+            lotesConPujas,
+            pujasListas
+          );
+          const marcado = selectedLotIds.some((id) => String(id) === String(l.id));
           return (
             <Card key={l.id} style={getCardStyle(styles.card, "lote", l.id)}>
               <Card.Content>
                 <View style={styles.cardHeader}>
+                  {puedeEliminarLotes && (
+                    <Pressable
+                      onPress={() => {
+                        if (!sePuedeMarcar || seleccionBloqueada) return;
+                        toggleLoteSeleccionado(l.id, !marcado);
+                      }}
+                      disabled={!sePuedeMarcar || seleccionBloqueada}
+                      style={styles.lotCheckWrap}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{
+                        checked: marcado,
+                        disabled: !sePuedeMarcar || seleccionBloqueada,
+                      }}
+                      accessibilityLabel={
+                        sePuedeMarcar
+                          ? `Seleccionar ${etiquetaLote(l)}`
+                          : `${etiquetaLote(l)} no se puede eliminar`
+                      }
+                    >
+                      <View pointerEvents="none">
+                        <Checkbox
+                          status={marcado ? "checked" : "unchecked"}
+                          disabled={!sePuedeMarcar || seleccionBloqueada}
+                          color={CattleColors.primary}
+                        />
+                      </View>
+                    </Pressable>
+                  )}
                   <View style={{ flex: 1 }}>
                     {/* Nombre y raza */}
                     <Text style={styles.userName}>{l.nombre}</Text>
@@ -2512,6 +2885,65 @@ const styles = StyleSheet.create({
     textAlign: "center",
     color: CattleColors.mediumGray,
     marginVertical: 24,
+  },
+  bulkBar: {
+    backgroundColor: CattleColors.white,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: CattleColors.mediumLightGray,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    marginBottom: 16,
+    gap: 10,
+  },
+  bulkSelectRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 48,
+  },
+  bulkSelectTextWrap: {
+    flex: 1,
+    paddingRight: 8,
+  },
+  bulkSelectTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: CattleColors.primary,
+  },
+  bulkSelectHint: {
+    fontSize: 15,
+    color: CattleColors.darkGray,
+    marginTop: 2,
+    lineHeight: 20,
+  },
+  bulkWarningText: {
+    fontSize: 15,
+    color: CattleColors.error,
+    marginBottom: 10,
+    lineHeight: 20,
+  },
+  bulkCountText: {
+    fontSize: 16,
+    color: CattleColors.darkGray,
+    paddingHorizontal: 4,
+  },
+  bulkDeleteButton: {
+    borderRadius: 8,
+  },
+  bulkDeleteButtonContent: {
+    minHeight: 48,
+  },
+  bulkDeleteButtonLabel: {
+    fontSize: 16,
+    fontWeight: "700",
+  },
+  lotCheckWrap: {
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: "center",
+    justifyContent: "flex-start",
+    marginRight: 4,
+    paddingTop: 2,
   },
   filterCountText: {
     textAlign: "center",
