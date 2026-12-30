@@ -42,6 +42,7 @@ import {
   loteEsDeCabanas,
   lotesPropiosDelRemate,
 } from "../../../utils/lotesPropios";
+import { formatWallClockDisplay } from "../../../utils/businessDateTime";
 
 /**
  * Sala única del remate en vivo: una transmisión + el lote que el admin pone en pantalla.
@@ -109,6 +110,13 @@ export default function RemateEnVivoScreen({ route, navigation }) {
     !loteFinalizadoLocal &&
     !isLoteFinalizado(loteActual);
   const lotePropioEnPantalla = loteEsDeCabanas(loteActual, cabanaIds);
+
+  const aplicarFechaFin = useCallback((fechaFin) => {
+    if (fechaFin == null || String(fechaFin).trim() === "") return;
+    setRemate((prev) =>
+      prev ? { ...prev, fechaFin: String(fechaFin).trim() } : prev
+    );
+  }, []);
 
   const refreshRemate = useCallback(async () => {
     if (!remateId) return;
@@ -226,9 +234,7 @@ export default function RemateEnVivoScreen({ route, navigation }) {
         return;
       }
       if (data?.tipo === "FECHA_FIN" && data.fechaFin) {
-        setRemate((prev) =>
-          prev ? { ...prev, fechaFin: data.fechaFin } : prev
-        );
+        aplicarFechaFin(data.fechaFin);
       }
     } catch {
       /* texto plano */
@@ -247,7 +253,7 @@ export default function RemateEnVivoScreen({ route, navigation }) {
     setShowStatus,
     setLeaderUserId,
     setIncrementoSiguiente: setIncrementoServidor,
-    setFechaFin: () => {},
+    setFechaFin: aplicarFechaFin,
     setContadorMeta,
     setConnectionStatus,
     pendingUserBidRef,
@@ -334,6 +340,9 @@ export default function RemateEnVivoScreen({ route, navigation }) {
             data.precioUnitario != null ? Number(data.precioUnitario) : null,
           factor: data.factor != null ? Number(data.factor) : null,
         });
+        if (data.fechaFin) {
+          aplicarFechaFin(data.fechaFin);
+        }
       } catch {
         finalMonto = Number(incBody);
       }
@@ -393,6 +402,15 @@ export default function RemateEnVivoScreen({ route, navigation }) {
                 Este lote es de tu cabaña. Podés defenderlo.
               </Text>
             </View>
+          </View>
+        ) : null}
+
+        {remate?.fechaFin ? (
+          <View style={styles.info}>
+            <Text style={styles.label}>Finaliza</Text>
+            <Text style={styles.value}>
+              {formatWallClockDisplay(remate.fechaFin) || "—"}
+            </Text>
           </View>
         ) : null}
 
