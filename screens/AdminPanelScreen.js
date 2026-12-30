@@ -167,6 +167,16 @@ const loteSePuedeMarcarParaEliminar = (
 const loteCoincideBusqueda = (lote, query) =>
   (lote?.nombre || "").toLowerCase().includes(String(query || "").toLowerCase());
 
+const etiquetaPuja = (puja) => {
+  const lote = puja?.lote?.numLote ?? puja?.lote?.id;
+  return lote != null && String(lote).trim() !== ""
+    ? `puja #${puja?.id} (lote ${lote})`
+    : `puja #${puja?.id}`;
+};
+
+const pujaCoincideBusqueda = (puja, query) =>
+  `${puja?.monto ?? ""}`.includes(String(query || ""));
+
 export default function AdminPanelScreen({ navigation }) {
 
   const PAGE_SIZE = 20;
@@ -375,6 +385,12 @@ export default function AdminPanelScreen({ navigation }) {
   const [correctionVisible, setCorrectionVisible] = useState(false);
   const [selectedBid, setSelectedBid] = useState(null);
   const [newBidValue, setNewBidValue] = useState("");
+  const [selectedBidIds, setSelectedBidIds] = useState([]);
+  const [deletingSelectedBids, setDeletingSelectedBids] = useState(false);
+  const [bidsListaCompleta, setBidsListaCompleta] = useState([]);
+  const [bidsListaCompletaLista, setBidsListaCompletaLista] = useState(false);
+  const [bidsListaCompletaCargando, setBidsListaCompletaCargando] = useState(false);
+  const [bidsListaCompletaError, setBidsListaCompletaError] = useState(false);
   const [loteId, setLoteId] = useState()
 
   // Reportes
@@ -468,7 +484,10 @@ export default function AdminPanelScreen({ navigation }) {
       loadPujasParaEliminar();
     }
     else if (activeTab === "cabanas") loadCabanas(cabanaPage);
-    else if (activeTab === "pujas") loadPujas(bidPage);
+    else if (activeTab === "pujas") {
+      loadPujas(bidPage);
+      loadListaCompletaPujas();
+    }
   }, [activeTab, isPersonalCabana, isAdminCabana, isAdmin, isJefe]);
 
   // Cabañas para selects de remate/lote (lista completa, no depende del tab)
@@ -524,7 +543,10 @@ export default function AdminPanelScreen({ navigation }) {
         await loadPujasParaEliminar();
       }
       else if (activeTab === "cabanas") await loadCabanas(cabanaPage);
-      else if (activeTab === "pujas") await loadPujas(bidPage);
+      else if (activeTab === "pujas") {
+        await loadPujas(bidPage);
+        await loadListaCompletaPujas();
+      }
       else await loadAuctions(0);
     } catch (e) {
       console.error(e);
@@ -930,6 +952,38 @@ export default function AdminPanelScreen({ navigation }) {
     }
   };
 
+  const loadListaCompletaPujas = async () => {
+    if (!isAdmin) {
+      setBidsListaCompleta([]);
+      setBidsListaCompletaLista(false);
+      setBidsListaCompletaError(false);
+      setBidsListaCompletaCargando(false);
+      return;
+    }
+    setBidsListaCompletaCargando(true);
+    try {
+      const remateId = await AsyncStorage.getItem("remate");
+      let list = [];
+      if (remateId) {
+        const response = await apiClient.get(`/pujas/remate/${remateId}`);
+        list = Array.isArray(response.data) ? response.data : [];
+      } else {
+        const response = await getBids();
+        list = Array.isArray(response?.data) ? response.data : [];
+      }
+      const ordered = [...list].sort((a, b) => (b.id || 0) - (a.id || 0));
+      setBidsListaCompleta(ordered);
+      setBidsListaCompletaLista(true);
+      setBidsListaCompletaError(false);
+    } catch (error) {
+      console.error("Error cargando la lista completa de pujas:", error);
+      setBidsListaCompletaLista(false);
+      setBidsListaCompletaError(true);
+    } finally {
+      setBidsListaCompletaCargando(false);
+    }
+  };
+
   const loadPujas = async (pageToLoad = bidPage) => {
     try {
       const remateId = await AsyncStorage.getItem("remate");
@@ -938,9 +992,11 @@ export default function AdminPanelScreen({ navigation }) {
         const list = Array.isArray(response.data) ? response.data : [];
         const ordered = [...list].sort((a, b) => (b.id || 0) - (a.id || 0));
         const totalPages = ordered.length === 0 ? 0 : Math.ceil(ordered.length / PAGE_SIZE);
-        const start = pageToLoad * PAGE_SIZE;
+        const safePage =
+          totalPages > 0 ? Math.min(Math.max(pageToLoad, 0), totalPages - 1) : 0;
+        const start = safePage * PAGE_SIZE;
         setBids(ordered.slice(start, start + PAGE_SIZE));
-        setBidPage(pageToLoad);
+        setBidPage(safePage);
         setBidTotalElements(ordered.length);
         setBidTotalPages(totalPages);
         return;
@@ -1014,8 +1070,10 @@ export default function AdminPanelScreen({ navigation }) {
         await deleteBid(bidId);
       }
       await loadPujas(bidPage);
+      await loadListaCompletaPujas();
       if (action === "delete") {
         clearCardFeedback();
+        setSelectedBidIds((prev) => prev.filter((id) => String(id) !== String(bidId)));
         showToast("Puja eliminada");
       } else if (action === "create") {
         clearCardFeedback();
@@ -1029,6 +1087,64 @@ export default function AdminPanelScreen({ navigation }) {
       Alert.alert("Error", "No se pudo procesar la puja");
       throw error;
     } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeleteSelectedBids = async (ids) => {
+    const pujasPorId = new Map();
+    for (const puja of bidsListaCompleta) pujasPorId.set(String(puja.id), puja);
+    for (const puja of bids) pujasPorId.set(String(puja.id), puja);
+    const pujasABorrar = (Array.isArray(ids) ? ids : [])
+      .map((id) => pujasPorId.get(String(id)))
+      .filter(Boolean);
+    if (pujasABorrar.length === 0 || deletingSelectedBids) return;
+
+    const cantidad = pujasABorrar.length;
+    const ok = await confirmDialog(
+      "Eliminar pujas",
+      `¿Eliminar ${cantidad} puja${cantidad === 1 ? "" : "s"}?`
+    );
+    if (!ok) return;
+
+    setDeletingSelectedBids(true);
+    setLoading(true);
+    const fallidos = [];
+    const eliminados = [];
+    try {
+      for (const puja of pujasABorrar) {
+        try {
+          await deleteBid(puja.id);
+          eliminados.push(puja.id);
+        } catch (error) {
+          fallidos.push({
+            id: puja.id,
+            nombre: etiquetaPuja(puja),
+            mensaje: mensajeDeError(error, error?.message || "No se pudo eliminar"),
+          });
+        }
+      }
+      await loadPujas(bidPage);
+      await loadListaCompletaPujas();
+      setSelectedBidIds(fallidos.map((f) => f.id));
+      if (fallidos.length === 0) {
+        showToast(
+          eliminados.length === 1
+            ? "Puja eliminada"
+            : `Se eliminaron ${eliminados.length} pujas`
+        );
+        return;
+      }
+      const detalle = fallidos
+        .map((f) => `${f.nombre}: ${f.mensaje}`)
+        .join("\n");
+      const hechos =
+        eliminados.length === 0
+          ? "No se eliminó ninguna puja."
+          : `Se eliminaron ${eliminados.length} puja${eliminados.length === 1 ? "" : "s"}.`;
+      alertDialog("Eliminar pujas", `${hechos}\n\nNo se pudieron eliminar:\n${detalle}`);
+    } finally {
+      setDeletingSelectedBids(false);
       setLoading(false);
     }
   };
@@ -1874,6 +1990,51 @@ export default function AdminPanelScreen({ navigation }) {
 
   // -------------------pujas-----------------------------
   // ------------------- RENDER TAB PUJAS -----------------------------
+  const pujasParaSeleccion = (() => {
+    const fuente = bidsListaCompletaLista ? bidsListaCompleta : bids;
+    return (Array.isArray(fuente) ? fuente : []).filter((b) =>
+      pujaCoincideBusqueda(b, bidSearchQuery)
+    );
+  })();
+  const idsPujasSeleccionables = pujasParaSeleccion.map((b) => b.id);
+  const pujasSeleccionadas = selectedBidIds.filter((id) =>
+    idsPujasSeleccionables.some((seleccionable) => String(seleccionable) === String(id))
+  );
+  const todasPujasMarcadas =
+    idsPujasSeleccionables.length > 0 &&
+    pujasSeleccionadas.length === idsPujasSeleccionables.length;
+  const algunasPujasMarcadas =
+    pujasSeleccionadas.length > 0 && !todasPujasMarcadas;
+  const idsPujasSeleccionablesKey = idsPujasSeleccionables.map(String).join(",");
+  const seleccionPujasBloqueada =
+    deletingSelectedBids || bidsListaCompletaCargando;
+  const hintSeleccionPujas = bidsListaCompletaCargando
+    ? "Cargando la lista completa de pujas…"
+    : bidsListaCompletaLista
+      ? "Marca todas las pujas del listado actual, de todas las páginas."
+      : "Marca solo las pujas de esta página.";
+
+  useEffect(() => {
+    setSelectedBidIds([]);
+  }, [activeTab, bidSearchQuery]);
+
+  useEffect(() => {
+    const permitidos = new Set(
+      idsPujasSeleccionablesKey ? idsPujasSeleccionablesKey.split(",") : []
+    );
+    setSelectedBidIds((prev) => {
+      const next = prev.filter((id) => permitidos.has(String(id)));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [idsPujasSeleccionablesKey]);
+
+  const togglePujaSeleccionada = (pujaId, marcar) => {
+    setSelectedBidIds((prev) => {
+      const sinEsta = prev.filter((id) => String(id) !== String(pujaId));
+      return marcar ? [...sinEsta, pujaId] : sinEsta;
+    });
+  };
+
   const renderBidsTab = () => (
     <ScrollView contentContainerStyle={tabScrollContentStyle}
       refreshControl={
@@ -1881,14 +2042,102 @@ export default function AdminPanelScreen({ navigation }) {
       }>
       {renderSearchRow("Buscar por monto...", bidSearchQuery, setBidSearchQuery)}
 
+      {bidsListaCompletaError && (
+        <Text style={styles.bulkWarningText}>
+          No se pudo cargar la lista completa. «Seleccionar todos» marca solo esta página.
+        </Text>
+      )}
+
+      <View style={styles.bulkBar}>
+        <Pressable
+          onPress={() =>
+            setSelectedBidIds(todasPujasMarcadas ? [] : idsPujasSeleccionables)
+          }
+          disabled={idsPujasSeleccionables.length === 0 || seleccionPujasBloqueada}
+          style={styles.bulkSelectRow}
+          accessibilityRole="checkbox"
+          accessibilityState={{
+            checked: todasPujasMarcadas,
+            disabled: idsPujasSeleccionables.length === 0 || seleccionPujasBloqueada,
+          }}
+          accessibilityLabel={
+            bidsListaCompletaLista
+              ? "Seleccionar todas las pujas del listado"
+              : "Seleccionar todas las pujas de esta página"
+          }
+        >
+          <View pointerEvents="none">
+            <Checkbox
+              status={
+                todasPujasMarcadas
+                  ? "checked"
+                  : algunasPujasMarcadas
+                    ? "indeterminate"
+                    : "unchecked"
+              }
+              disabled={idsPujasSeleccionables.length === 0 || seleccionPujasBloqueada}
+              color={CattleColors.primary}
+            />
+          </View>
+          <View style={styles.bulkSelectTextWrap}>
+            <Text style={styles.bulkSelectTitle}>Seleccionar todos</Text>
+            <Text style={styles.bulkSelectHint}>
+              {hintSeleccionPujas}
+            </Text>
+          </View>
+        </Pressable>
+        <Text style={styles.bulkCountText}>
+          {pujasSeleccionadas.length === 0
+            ? "Ninguna puja seleccionada"
+            : `${pujasSeleccionadas.length} puja${pujasSeleccionadas.length === 1 ? "" : "s"} seleccionada${pujasSeleccionadas.length === 1 ? "" : "s"}`}
+        </Text>
+        <Button
+          mode="contained"
+          icon="delete"
+          buttonColor={CattleColors.error}
+          textColor={CattleColors.white}
+          disabled={pujasSeleccionadas.length === 0 || deletingSelectedBids}
+          loading={deletingSelectedBids}
+          onPress={() => handleDeleteSelectedBids(pujasSeleccionadas)}
+          style={styles.bulkDeleteButton}
+          contentStyle={styles.bulkDeleteButtonContent}
+          labelStyle={styles.bulkDeleteButtonLabel}
+        >
+          Eliminar seleccionados
+        </Button>
+      </View>
+
       {(Array.isArray(bids) ? bids : [])
-        .filter(b => `${b.monto ?? ""}`.includes(bidSearchQuery))
+        .filter((b) => pujaCoincideBusqueda(b, bidSearchQuery))
         .map(b => {
+        const marcada = selectedBidIds.some((id) => String(id) === String(b.id));
         return (
 
           <Card key={b.id} style={getCardStyle(styles.card, "puja", b.id)}>
             <Card.Content>
               <View style={styles.cardHeader}>
+                <Pressable
+                  onPress={() => {
+                    if (seleccionPujasBloqueada) return;
+                    togglePujaSeleccionada(b.id, !marcada);
+                  }}
+                  disabled={seleccionPujasBloqueada}
+                  style={styles.lotCheckWrap}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{
+                    checked: marcada,
+                    disabled: seleccionPujasBloqueada,
+                  }}
+                  accessibilityLabel={`Seleccionar ${etiquetaPuja(b)}`}
+                >
+                  <View pointerEvents="none">
+                    <Checkbox
+                      status={marcada ? "checked" : "unchecked"}
+                      disabled={seleccionPujasBloqueada}
+                      color={CattleColors.primary}
+                    />
+                  </View>
+                </Pressable>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.userName}>
                     Lote {b.lote?.numLote}: {b.lote?.nombre}
@@ -1906,9 +2155,21 @@ export default function AdminPanelScreen({ navigation }) {
                 {/* BOTONES DE ACCIÓN */}
                 <View style={styles.actionButtons}>
                   <IconButton
-                    icon="close"
+                    icon="delete"
                     iconColor={CattleColors.error}
-                    onPress={() => handleBidAction(b.id, 'forceClose')}
+                    accessibilityLabel="Eliminar puja"
+                    onPress={async () => {
+                      const ok = await confirmDialog(
+                        "Eliminar puja",
+                        "¿Eliminar esta puja?"
+                      );
+                      if (!ok) return;
+                      try {
+                        await handleBidAction(b.id, "delete");
+                      } catch {
+                        // El aviso ya lo muestra handleBidAction.
+                      }
+                    }}
                   />
 
                   {/* NUEVO BOTÓN: MODIFICAR MONTO */}
