@@ -204,8 +204,21 @@ export default function RemateEnVivoScreen({ route, navigation }) {
 
   useEventosWS(remateId, (mensaje) => {
     if (mensaje === "FIN_REMATE") {
-      setRemateFinalizado(true);
-      procesarEvento(mensaje, navigation, remateId, remateNombre);
+      getAuctionById(remateId)
+        .then((data) => {
+          const cerrado =
+            String(data?.estado || "").toLowerCase() === "finalizado";
+          if (!cerrado) {
+            setRemate(data);
+            if (data?.fechaFin) aplicarFechaFin(data.fechaFin);
+            return;
+          }
+          setRemateFinalizado(true);
+          procesarEvento(mensaje, navigation, remateId, remateNombre);
+        })
+        .catch(() => {
+          refreshRemate();
+        });
       return;
     }
     try {

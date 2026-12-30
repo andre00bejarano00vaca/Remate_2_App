@@ -764,7 +764,18 @@ export default function AdminPanelScreen({ navigation }) {
               Alert.alert("Listo", "Prelance finalizado correctamente.");
             } catch (error) {
               console.error(error);
-              Alert.alert("Error", "No se pudo finalizar el prelance.");
+              const data = error?.response?.data;
+              const ampliado = error?.response?.status === 409 && data?.ampliado;
+              if (ampliado) {
+                await loadAuctions(auctionPage);
+                Alert.alert(
+                  "Remate ampliado",
+                  data?.error ||
+                    "No se cerró el remate: hubo una puja en los últimos 2 minutos. Se actualizó la hora de fin."
+                );
+              } else {
+                Alert.alert("Error", "No se pudo finalizar el prelance.");
+              }
             } finally {
               setLoading(false);
             }
